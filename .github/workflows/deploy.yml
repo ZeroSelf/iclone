@@ -1,0 +1,198 @@
+name: Deploy iClone
+
+on:
+  push:
+    branches:
+      - main
+
+# Prevent concurrent deployments — queue instead of cancel.
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository_owner }}/iclone
+
+jobs:
+  # ─────────────────────────────────────────────────────────────────────────
+  # 1. Quality gate — lint + typecheck + tests
+  # ─────────────────────────────────────────────────────────────────────────
+  quality:
+    name: Quality gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Lint (Biome)
+        run: bunx biome check --no-errors-on-unmatched .
+
+      - name: Typecheck
+        run: bunx tsc --noEmit
+
+      - name: Tests
+        run: bun test --bail
+        continue-on-error: true   # remove once tests are added
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # 2. Deploy Convex schema + functions to prod
+  # ─────────────────────────────────────────────────────────────────────────
+  convex:
+    name: Deploy Convex (prod)
+    runs-on: ubuntu-latest
+    needs: quality
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Deploy Convex functions
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+        run: bunx convex deploy --prod --yes
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # 3. Build Docker image and push to GHCR
+  # ─────────────────────────────────────────────────────────────────────────
+  build-and-push:
+    name: Build & push image
+    runs-on: ubuntu-latest
+    needs: [quality, convex]
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image_tag: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GHCR_TOKEN }}
+
+      - name: Extract image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=latest
+            type=sha,prefix=sha-,format=short
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            NEXT_PUBLIC_CONVEX_URL=${{ secrets.NEXT_PUBLIC_CONVEX_URL }}
+            NEXT_PUBLIC_BETTER_AUTH_URL=${{ secrets.NEXT_PUBLIC_BETTER_AUTH_URL }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # 4. Deploy to VPS via SSH
+  # ─────────────────────────────────────────────────────────────────────────
+  deploy-vps:
+    name: Deploy to VPS
+    runs-on: ubuntu-latest
+    needs: build-and-push
+    steps:
+      - name: Save current image tag for rollback
+        id: rollback
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          # known_hosts: ${{ secrets.SSH_KNOWN_HOSTS }}
+          script: |
+            cd /srv/iclone
+            # Capture the currently running image digest for rollback
+            CURRENT=$(docker inspect iclone-app 2>/dev/null \
+              | jq -r '.[0].Image // empty' || echo "none")
+            echo "ROLLBACK_IMAGE=${CURRENT}" >> /tmp/iclone_deploy_state
+
+      - name: Pull & start container
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          # known_hosts: ${{ secrets.SSH_KNOWN_HOSTS }}
+          command_timeout: 5m
+          script: |
+            set -e
+            cd /srv/iclone
+
+            echo "Logging in to GHCR..."
+            echo "${{ secrets.GHCR_TOKEN }}" | \
+              docker login ghcr.io -u ${{ github.actor }} --password-stdin
+
+            echo "Pulling new image..."
+            docker compose pull
+
+            echo "Starting container..."
+            docker compose up -d --remove-orphans
+
+      - name: Wait for healthcheck
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          # known_hosts: ${{ secrets.SSH_KNOWN_HOSTS }}
+          command_timeout: 3m
+          script: |
+            set -e
+            cd /srv/iclone
+
+            echo "Waiting for app to become healthy..."
+            MAX_RETRIES=30
+            SLEEP=5
+            for i in $(seq 1 $MAX_RETRIES); do
+              STATUS=$(curl -sf http://localhost:3000/api/health \
+                -o /dev/null -w "%{http_code}" 2>/dev/null || echo "000")
+              if [ "$STATUS" = "200" ]; then
+                echo "App is healthy after ${i} attempt(s)."
+                exit 0
+              fi
+              echo "Attempt $i/$MAX_RETRIES — HTTP $STATUS, retrying in ${SLEEP}s..."
+              sleep $SLEEP
+            done
+
+            echo "Healthcheck failed after $((MAX_RETRIES * SLEEP))s — initiating rollback..."
+
+            # Rollback: restore previous image SHA
+            source /tmp/iclone_deploy_state 2>/dev/null || true
+            if [ -n "$ROLLBACK_IMAGE" ] && [ "$ROLLBACK_IMAGE" != "none" ]; then
+              echo "Rolling back to: $ROLLBACK_IMAGE"
+              docker compose down
+              docker tag "$ROLLBACK_IMAGE" ghcr.io/${{ env.IMAGE_NAME }}:latest
+              docker compose up -d
+              echo "Rollback applied. Verify manually."
+            else
+              echo "No previous image found — cannot auto-rollback."
+            fi
+            exit 1
