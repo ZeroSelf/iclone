@@ -24,13 +24,12 @@ import { LeadPipelineStepper } from "./lead-pipeline-stepper";
 import { LeadStatusBadge } from "./lead-status-badge";
 import { OutcomeModal } from "./outcome-modal";
 
-type TabId = "parcours" | "appels" | "notes" | "utm";
+type TabId = "parcours" | "appels" | "notes";
 
 const TABS: { id: TabId; label: string }[] = [
 	{ id: "parcours", label: "Parcours" },
 	{ id: "appels", label: "Appels" },
 	{ id: "notes", label: "Notes" },
-	{ id: "utm", label: "Balises UTM" },
 ];
 
 interface LeadDetailProps {
@@ -352,16 +351,6 @@ export function LeadDetail({ leadId }: LeadDetailProps) {
 									/>
 								)}
 								{activeTab === "notes" && <NotesTab leadId={leadId} />}
-								{activeTab === "utm" && (
-									<UtmTab
-										utmSource={lead.utmSource}
-										utmMedium={lead.utmMedium}
-										utmCampaign={lead.utmCampaign}
-										utmTerm={lead.utmTerm}
-										utmContent={lead.utmContent}
-										tags={lead.tags}
-									/>
-								)}
 							</motion.div>
 						</AnimatePresence>
 					</div>
@@ -540,77 +529,6 @@ function NotesTab({ leadId }: { leadId: Id<"leads"> }) {
 							</div>
 						</div>
 					))}
-				</div>
-			)}
-		</div>
-	);
-}
-
-// ─── UTM tab ──────────────────────────────────────────────────────────────────
-
-function UtmTab({
-	utmSource,
-	utmMedium,
-	utmCampaign,
-	utmTerm,
-	utmContent,
-	tags,
-}: {
-	utmSource?: string;
-	utmMedium?: string;
-	utmCampaign?: string;
-	utmTerm?: string;
-	utmContent?: string;
-	tags?: string[];
-}) {
-	const fields = [
-		{ label: "utm_source", value: utmSource },
-		{ label: "utm_medium", value: utmMedium },
-		{ label: "utm_campaign", value: utmCampaign },
-		{ label: "utm_term", value: utmTerm },
-		{ label: "utm_content", value: utmContent },
-	];
-
-	const hasAny = fields.some((f) => f.value);
-
-	return (
-		<div className="p-6">
-			{!hasAny ? (
-				<p className="text-sm text-[var(--ink-muted)] text-center py-8">
-					Aucune balise UTM enregistrée
-				</p>
-			) : (
-				<dl className="grid grid-cols-2 gap-x-6 gap-y-4">
-					{fields
-						.filter((f) => f.value)
-						.map((f) => (
-							<div key={f.label}>
-								<dt className="text-[11px] text-[var(--ink-ghost)] font-medium uppercase tracking-widest">
-									{f.label}
-								</dt>
-								<dd className="text-sm text-[var(--ink)] font-mono mt-0.5 break-all">
-									{f.value}
-								</dd>
-							</div>
-						))}
-				</dl>
-			)}
-
-			{tags && tags.length > 0 && (
-				<div className="mt-6">
-					<p className="text-[11px] text-[var(--ink-ghost)] font-semibold uppercase tracking-widest mb-2">
-						Tags
-					</p>
-					<div className="flex flex-wrap gap-1.5">
-						{tags.map((tag) => (
-							<span
-								key={tag}
-								className="text-xs px-2 py-0.5 rounded-full bg-[var(--brand-soft)] text-[var(--brand)]"
-							>
-								{tag}
-							</span>
-						))}
-					</div>
 				</div>
 			)}
 		</div>
