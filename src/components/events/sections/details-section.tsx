@@ -14,7 +14,7 @@ import type { EventDoc, EventPatch } from "@/types/events";
 // ─── Color swatches ───────────────────────────────────────────────────────────
 
 const COLOR_SWATCHES = [
-	{ value: "#2563EB", label: "Bleu Endosia" },
+	{ value: "#2563EB", label: "Bleu" },
 	{ value: "#7C3AED", label: "Violet" },
 	{ value: "#059669", label: "Emeraude" },
 	{ value: "#DC2626", label: "Rouge" },

@@ -1,8 +1,10 @@
 "use client";
 
+import { useQuery } from "convex/react";
 import { Bell, Command, Search } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { api } from "@/../convex/_generated/api";
 import { AvatarCircle } from "@/components/dashboard/avatar-circle";
 import {
 	Breadcrumb,
@@ -62,18 +64,17 @@ function useBreadcrumbs() {
 	}));
 }
 
-// ─── Mock user ─────────────────────────────────────────────────────────────────
-
-const MOCK_USER = {
-	name: "Grégory Giunta",
-	email: "gregory@endosia.com",
-};
-
 // ─── Topbar ────────────────────────────────────────────────────────────────────
 
 export function Topbar() {
 	const [commandOpen, setCommandOpen] = useState(false);
 	const crumbs = useBreadcrumbs();
+	const profile = useQuery(api.users.getMyProfile);
+
+	const user = {
+		name: profile?.name ?? profile?.email ?? "User",
+		email: profile?.email ?? "",
+	};
 
 	return (
 		<>
@@ -174,15 +175,15 @@ export function Topbar() {
 								"focus-visible:ring-offset-2",
 							)}
 						>
-							<AvatarCircle name={MOCK_USER.name} size="sm" />
+							<AvatarCircle name={user.name} size="sm" />
 						</DropdownMenuTrigger>
 						<DropdownMenuContent align="end" className="w-52">
 							<div className="px-2 py-1.5">
 								<p className="text-xs font-semibold text-[var(--ink)] truncate">
-									{MOCK_USER.name}
+									{user.name}
 								</p>
 								<p className="text-[11px] text-[var(--ink-muted)] truncate">
-									{MOCK_USER.email}
+									{user.email}
 								</p>
 							</div>
 							<DropdownMenuSeparator />

@@ -1,6 +1,9 @@
 services:
   app:
-    image: ghcr.io/gregorygnt/iclone:latest
+    # Replace <your-org> with your GitHub org/user, or build locally with
+    # `docker compose build` (uncomment the build line below).
+    image: ghcr.io/<your-org>/iclone:latest
+    # build: .
     pull_policy: always
     restart: unless-stopped
     ports:

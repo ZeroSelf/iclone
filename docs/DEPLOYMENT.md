@@ -13,7 +13,7 @@ Configure these in `Settings → Secrets and variables → Actions`:
 | Secret | Description |
 |--------|-------------|
 | `CONVEX_DEPLOY_KEY` | Prod deploy key — Convex Dashboard → Settings → Deploy keys → Production |
-| `NEXT_PUBLIC_CONVEX_URL` | Convex deployment URL (e.g. `https://cautious-goldfish-290.convex.cloud`) |
+| `NEXT_PUBLIC_CONVEX_URL` | Convex deployment URL (e.g. `https://acme-rabbit-123.convex.cloud`) |
 | `NEXT_PUBLIC_BETTER_AUTH_URL` | Public app URL (e.g. `https://iclone.yourdomain.com`) |
 | `GHCR_TOKEN` | GitHub PAT with scopes `write:packages` + `read:packages` + `delete:packages` (optional) |
 | `SSH_HOST` | VPS IP address |

@@ -41,7 +41,7 @@ function getResendKey(): string {
 }
 
 const FROM_EMAIL =
-	process.env.RESEND_FROM_EMAIL ?? "iClone <iclone@send.endosia.com>";
+	process.env.RESEND_FROM_EMAIL ?? "iClone <onboarding@resend.dev>";
 
 const SITE_URL = (process.env.SITE_URL ?? "https://app.iclone.io").replace(
 	/\/$/,

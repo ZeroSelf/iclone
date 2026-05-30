@@ -45,3 +45,7 @@ next-env.d.ts
 .scratch/
 .playwright-mcp/
 /*.png
+
+# local AI tooling caches
+.serena/
+.claude/

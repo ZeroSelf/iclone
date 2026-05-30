@@ -159,22 +159,22 @@ CONVEX_DEPLOY_KEY=${{ secrets.CONVEX_DEPLOY_KEY }} bunx convex deploy --yes
 
 ### Context
 
-Convex supports regional deployments. The default URL format `<deployment>.convex.cloud` routes to the global region. The production deployment `cautious-goldfish-290` was created in `eu-west-1`, which generates a regional URL: `cautious-goldfish-290.eu-west-1.convex.cloud`.
+Convex supports regional deployments. The default URL format `<deployment>.convex.cloud` routes to the global region. The production deployment `acme-rabbit-123` was created in `eu-west-1`, which generates a regional URL: `acme-rabbit-123.eu-west-1.convex.cloud`.
 
-Using the global URL pattern (`cautious-goldfish-290.convex.cloud`) for an EU-region deployment returns 404 on all HTTP API calls, including Convex Auth routes. The `NEXT_PUBLIC_CONVEX_URL` environment variable must include the regional subdomain.
+Using the global URL pattern (`acme-rabbit-123.convex.cloud`) for an EU-region deployment returns 404 on all HTTP API calls, including Convex Auth routes. The `NEXT_PUBLIC_CONVEX_URL` environment variable must include the regional subdomain.
 
 ### Decision
 
 Always use the full regional URL in `NEXT_PUBLIC_CONVEX_URL`:
 
 ```
-https://cautious-goldfish-290.eu-west-1.convex.cloud
+https://acme-rabbit-123.eu-west-1.convex.cloud
 ```
 
 Not:
 
 ```
-https://cautious-goldfish-290.convex.cloud  ← 404 on auth routes
+https://acme-rabbit-123.convex.cloud  ← 404 on auth routes
 ```
 
 ### Consequences

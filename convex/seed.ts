@@ -5,7 +5,8 @@
 // Idempotent — safe to run multiple times. Checks existence before inserting.
 //
 // Creates:
-//   - 1 admin user (gregory@endosia.com)
+//   - 1 admin user (admin@example.com — change before running, or
+//     just sign up and promote yourself with migrations:promoteAdmin)
 //   - 3 default loss reasons
 //   - 1 default pipelineSettings singleton
 
@@ -22,7 +23,7 @@ export const run = internalMutation({
 		// Better Auth creates user rows via its Convex adapter. We insert a
 		// minimal row here so the rest of the seed can reference it by _id.
 		// If BA has already created the row, we skip insertion.
-		const adminEmail = "gregory@endosia.com";
+		const adminEmail = "admin@example.com";
 		const existingAdmin = await ctx.db
 			.query("users")
 			.withIndex("email", (q) => q.eq("email", adminEmail))
@@ -32,7 +33,7 @@ export const run = internalMutation({
 		if (!existingAdmin) {
 			adminUserId = await ctx.db.insert("users", {
 				email: adminEmail,
-				name: "Gregory",
+				name: "Admin",
 				isAdmin: true,
 				role: "admin",
 				defaultTimezone: "Europe/Paris",
