@@ -4,12 +4,12 @@
 // Only exposes booleans, never secrets.
 
 import { query } from "./_generated/server";
-import { requireAdmin } from "./lib/auth";
+import { requireAuth } from "./lib/auth";
 
 export const getSetupStatus = query({
 	args: {},
 	handler: async (ctx) => {
-		const userId = await requireAdmin(ctx);
+		const userId = await requireAuth(ctx);
 		const user = await ctx.db.get(userId);
 
 		// 1. Profile completeness
