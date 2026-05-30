@@ -3,6 +3,7 @@
 import { useAuthActions } from "@convex-dev/auth/react";
 import { motion } from "framer-motion";
 import { Loader2 } from "lucide-react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
@@ -72,8 +73,16 @@ export default function SignupPage() {
 			<div className="card-premium p-8 shadow-[var(--shadow-float)]">
 				<motion.div
 					variants={itemVariants}
-					className="mb-6 flex flex-col items-center gap-2"
+					className="mb-6 flex flex-col items-center gap-3"
 				>
+					<Image
+						src="/logo-icon.png"
+						alt="iClone"
+						width={64}
+						height={64}
+						priority
+						className="h-14 w-14"
+					/>
 					<span
 						className="font-display text-2xl font-semibold tracking-tight text-[var(--ink)]"
 						style={{ fontFamily: "var(--font-display)" }}
