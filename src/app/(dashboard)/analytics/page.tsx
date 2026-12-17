@@ -15,7 +15,7 @@ import { OutcomeWidget } from "@/components/analytics/outcome-widget";
 import { RevenueWidget } from "@/components/analytics/revenue-widget";
 import { ShowUpWidget } from "@/components/analytics/showup-widget";
 import { PageHeader } from "@/components/dashboard/page-header";
-import type { Id } from "../../../../../convex/_generated/dataModel";
+import type { Id } from "../../../../convex/_generated/dataModel";
 
 // ─── Motion variants ──────────────────────────────────────────────────────────
 

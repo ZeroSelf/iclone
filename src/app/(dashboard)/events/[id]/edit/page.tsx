@@ -59,8 +59,8 @@ export default function EditEventPage({ params }: EditEventPageProps) {
 		async (patch: EventPatch) => {
 			// EventPatch is a structural subset of mutation args; cast safely.
 			await updateEvent({
-				id,
 				...(patch as Parameters<typeof updateEvent>[0]),
+				id,
 			});
 		},
 		[id, updateEvent],

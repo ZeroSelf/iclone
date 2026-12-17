@@ -262,6 +262,7 @@ export default defineSchema({
 		prospectName: v.string(),
 		prospectEmail: v.optional(v.string()),
 		prospectPhone: v.string(),
+		formAnswers: v.optional(v.string()), // JSON { question: réponse }
 
 		// Créneau
 		startTime: v.number(), // ms epoch UTC

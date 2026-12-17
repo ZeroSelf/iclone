@@ -18,8 +18,8 @@ const manrope = Manrope({
 });
 
 export const metadata: Metadata = {
-	title: "iClone — Booking & CRM",
-	description: "Plateforme de booking et CRM pour closers.",
+	title: "Les Architectes",
+	description: "Réservations et contacts.",
 };
 
 export default function RootLayout({

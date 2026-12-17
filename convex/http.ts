@@ -64,7 +64,7 @@ function getOAuthStateSecret(): string {
 	const secret = process.env.GOOGLE_OAUTH_STATE_SECRET;
 	if (!secret) {
 		throw new Error(
-			"Missing GOOGLE_OAUTH_STATE_SECRET — set it on the Convex deployment.",
+			"Missing GOOGLE_OAUTH_STATE_SECRET, set it on the Convex deployment.",
 		);
 	}
 	return secret;

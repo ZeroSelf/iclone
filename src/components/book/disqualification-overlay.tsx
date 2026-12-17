@@ -52,7 +52,7 @@ export function DisqualificationOverlay({
 			{/* Message */}
 			<p className="text-sm text-[var(--ink)] leading-relaxed mb-5">
 				{message ??
-					"Merci pour votre intérêt. Malheureusement, votre profil ne correspond pas à nos critères actuels."}
+					"Merci pour ton intérêt. Cet accompagnement ne correspond pas à ta situation actuelle."}
 			</p>
 
 			{/* Redirect countdown */}

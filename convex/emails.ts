@@ -41,9 +41,9 @@ function getResendKey(): string {
 }
 
 const FROM_EMAIL =
-	process.env.RESEND_FROM_EMAIL ?? "iClone <onboarding@resend.dev>";
+	process.env.RESEND_FROM_EMAIL ?? "Les Architectes <onboarding@resend.dev>";
 
-const SITE_URL = (process.env.SITE_URL ?? "https://app.iclone.io").replace(
+const SITE_URL = (process.env.SITE_URL ?? "http://localhost:3002").replace(
 	/\/$/,
 	"",
 );
@@ -155,7 +155,7 @@ export const sendBookingConfirmation = internalAction({
 		// Skip if Google already sent an invite (Google invite carries Meet link + context).
 		if (booking.googleEventId && booking.googleCalendarId) {
 			console.log(
-				`[emails] sendBookingConfirmation: skipped — Google invite sent for ${bookingId}`,
+				`[emails] sendBookingConfirmation: skipped, Google invite sent for ${bookingId}`,
 			);
 			return;
 		}
@@ -184,7 +184,7 @@ export const sendBookingConfirmation = internalAction({
 
 		const result = await resendSend({
 			to: booking.prospectEmail,
-			subject: `Confirmation — ${event.name} le ${dateStr}`,
+			subject: `Ton rendez-vous est confirmé : ${dateStr}`,
 			html,
 		});
 
@@ -264,7 +264,7 @@ export const sendHostNotification = internalAction({
 
 		const result = await resendSend({
 			to: host.email,
-			subject: `Nouveau RDV — ${booking.prospectName} (${event.name})`,
+			subject: `${booking.googleSyncStatus === "failed" ? "Lien Meet à envoyer, nouveau" : "Nouveau"} rendez-vous : ${booking.prospectName}`,
 			html,
 		});
 
@@ -326,7 +326,7 @@ export const sendReminder = internalAction({
 
 		const result = await resendSend({
 			to: booking.prospectEmail,
-			subject: `Rappel — votre rendez-vous dans 2h (${event.name})`,
+			subject: `Rappel : ton rendez-vous est dans 2 heures`,
 			html,
 		});
 
@@ -360,9 +360,8 @@ export const sendCancellation = internalAction({
 		if (!event) return;
 
 		const dateStr = formatDateFR(booking.startTime, booking.timezone);
-		const rescheduleUrl = event.allowReschedule
-			? `${SITE_URL}/book/reschedule/${booking.rescheduleToken}`
-			: undefined;
+		// A cancelled booking cannot be moved: send them to the booking page.
+		const rescheduleUrl = `${SITE_URL}/book/${event.slug}`;
 
 		const html = cancellationTemplate({
 			prospectFirstName: booking.prospectFirstName,
@@ -374,7 +373,7 @@ export const sendCancellation = internalAction({
 
 		const result = await resendSend({
 			to: booking.prospectEmail,
-			subject: `Annulation — ${event.name}`,
+			subject: `Ton rendez-vous est annulé`,
 			html,
 		});
 
@@ -430,7 +429,7 @@ export const sendReschedule = internalAction({
 
 		const result = await resendSend({
 			to: booking.prospectEmail,
-			subject: `Replanification — ${event.name} le ${newDateStr}`,
+			subject: `Ton rendez-vous est déplacé : ${newDateStr}`,
 			html,
 		});
 

@@ -2,15 +2,7 @@
 
 import { useMutation, useQuery } from "convex/react";
 import { AnimatePresence, motion } from "framer-motion";
-import {
-	Calendar,
-	Copy,
-	Link2,
-	Phone,
-	Plus,
-	StickyNote,
-	Trash2,
-} from "lucide-react";
+import { Calendar, Copy, Phone, Plus, StickyNote, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AvatarCircle } from "@/components/dashboard/avatar-circle";
@@ -21,7 +13,7 @@ import { api } from "../../../convex/_generated/api";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import { LeadActivityStream } from "./lead-activity-stream";
 import { LeadPipelineStepper } from "./lead-pipeline-stepper";
-import { LeadStatusBadge } from "./lead-status-badge";
+import { LeadStatusBadge, STATUS_CONFIG } from "./lead-status-badge";
 import { OutcomeModal } from "./outcome-modal";
 
 type TabId = "parcours" | "appels" | "notes";
@@ -34,6 +26,34 @@ const TABS: { id: TabId; label: string }[] = [
 
 interface LeadDetailProps {
 	leadId: Id<"leads">;
+}
+
+/** What the person wrote in the booking form: the first thing to read before a call. */
+function LeadAnswers({ json }: { json?: string }) {
+	let answers: [string, string][] = [];
+	try {
+		answers = Object.entries(JSON.parse(json ?? "{}") as object).flatMap(
+			([question, value]) => {
+				const text = Array.isArray(value) ? value.join(", ") : String(value);
+				return text ? [[question, text] as [string, string]] : [];
+			},
+		);
+	} catch {
+		return null;
+	}
+	if (answers.length === 0) return null;
+	return (
+		<dl className="shrink-0 max-h-[45%] overflow-y-auto border-b border-[var(--border)] bg-[var(--surface)] px-6 py-5 grid gap-x-8 gap-y-4 sm:grid-cols-2">
+			{answers.map(([question, text]) => (
+				<div key={question}>
+					<dt className="text-xs text-[var(--ink-muted)]">{question}</dt>
+					<dd className="mt-1 text-sm font-medium text-[var(--ink)] whitespace-pre-wrap break-words">
+						{text}
+					</dd>
+				</div>
+			))}
+		</dl>
+	);
 }
 
 export function LeadDetail({ leadId }: LeadDetailProps) {
@@ -89,7 +109,7 @@ export function LeadDetail({ leadId }: LeadDetailProps) {
 									{fullName}
 								</h2>
 								<p className="text-xs text-[var(--ink-muted)] truncate mt-0.5">
-									{lead.email ?? "—"}
+									{lead.email ?? "aucun"}
 								</p>
 								<div className="mt-2">
 									<LeadStatusBadge status={lead.status} />
@@ -136,16 +156,6 @@ export function LeadDetail({ leadId }: LeadDetailProps) {
 							<StickyNote className="w-3.5 h-3.5" />
 							Ajouter une note
 						</Button>
-						<Button
-							variant="outline"
-							size="sm"
-							className="w-full justify-start gap-2 text-xs h-8"
-							disabled
-							title="Phase 11"
-						>
-							<Link2 className="w-3.5 h-3.5" />
-							Transaction (Phase 11)
-						</Button>
 					</div>
 
 					{/* Attribution */}
@@ -185,7 +195,7 @@ export function LeadDetail({ leadId }: LeadDetailProps) {
 									] as const
 								).map((s) => (
 									<option key={s} value={s}>
-										{s}
+										{STATUS_CONFIG[s].label}
 									</option>
 								))}
 							</select>
@@ -298,6 +308,7 @@ export function LeadDetail({ leadId }: LeadDetailProps) {
 
 				{/* ── Main ──────────────────────────────────────────────────────────── */}
 				<div className="flex-1 flex flex-col min-w-0 min-h-0">
+					<LeadAnswers json={lead.formAnswers} />
 					{/* Animated tabs */}
 					<div className="px-6 pt-5 pb-0 border-b border-[var(--border)] bg-[var(--surface)]">
 						<div className="inline-flex items-center rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-1 shadow-sm gap-0.5">

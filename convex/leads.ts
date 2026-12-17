@@ -641,9 +641,8 @@ export async function _applyAutoPhase(
 		.collect();
 
 	const now = Date.now();
-	const active = bookings.filter(
-		(b) => b.status !== "cancelled" && b.status !== "rescheduled",
-	);
+	// A rescheduled booking keeps its row with the new time: it is still a call.
+	const active = bookings.filter((b) => b.status !== "cancelled");
 
 	// Check for any won booking
 	if (active.some((b) => b.issue === "gagne")) {
@@ -692,7 +691,9 @@ export async function _applyAutoPhase(
 
 	// Future confirmed booking
 	const hasFutureBooking = active.some(
-		(b) => b.status === "confirmed" && b.startTime > now,
+		(b) =>
+			(b.status === "confirmed" || b.status === "rescheduled") &&
+			b.startTime > now,
 	);
 	if (hasFutureBooking) {
 		await ctx.db.patch(leadId, {

@@ -24,6 +24,7 @@ export interface BookingResult {
 	endTime: number;
 	cancelToken: string;
 	rescheduleToken: string;
+	googleMeetUrl: string | null;
 }
 
 // Props passées à BookClient

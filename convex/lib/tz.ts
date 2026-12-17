@@ -23,18 +23,35 @@ const DAY_SHORT_TO_DOW: Record<string, number> = {
 	Sat: 6,
 };
 
-/** Returns the UTC offset (in minutes) of the given instant in the given tz. */
-export function tzOffsetMinutes(utcMs: number, tz: string): number {
-	const dtf = new Intl.DateTimeFormat("en-US", {
+// Building a formatter is slow and slot lists need thousands: keep one per timezone.
+const formatters = new Map<string, Intl.DateTimeFormat>();
+function formatterFor(
+	tz: string,
+	kind: "offset" | "zoned",
+): Intl.DateTimeFormat {
+	const key = `${kind}:${tz}`;
+	const cached = formatters.get(key);
+	if (cached) return cached;
+	const time = {
 		timeZone: tz,
-		year: "numeric",
-		month: "2-digit",
-		day: "2-digit",
 		hour: "2-digit",
 		minute: "2-digit",
 		second: "2-digit",
 		hour12: false,
-	});
+	} as const;
+	const dtf = new Intl.DateTimeFormat(
+		"en-US",
+		kind === "offset"
+			? { ...time, year: "numeric", month: "2-digit", day: "2-digit" }
+			: { ...time, weekday: "short" },
+	);
+	formatters.set(key, dtf);
+	return dtf;
+}
+
+/** Returns the UTC offset (in minutes) of the given instant in the given tz. */
+export function tzOffsetMinutes(utcMs: number, tz: string): number {
+	const dtf = formatterFor(tz, "offset");
 	const parts = dtf.formatToParts(new Date(utcMs));
 	// Intl sometimes renders midnight as "24" instead of "00" on the `hour`
 	// part — apply the normalization ONLY to `hour`, never to `day`/`month`.
@@ -52,6 +69,16 @@ export function tzOffsetMinutes(utcMs: number, tz: string): number {
 		get("second"),
 	);
 	return Math.round((asUtc - utcMs) / 60_000);
+}
+
+/** The calendar day of an instant in `tz`, as a tz-naive marker (Date.UTC(y, m, d)). */
+export function dayMarkerInTz(utcMs: number, tz: string): number {
+	const local = new Date(utcMs + tzOffsetMinutes(utcMs, tz) * 60_000);
+	return Date.UTC(
+		local.getUTCFullYear(),
+		local.getUTCMonth(),
+		local.getUTCDate(),
+	);
 }
 
 /** Converts a tz-naive day marker (Date.UTC(y, m, d)) into the UTC ms of
@@ -72,14 +99,7 @@ export function zonedDowAndMinutes(
 	utcMs: number,
 	tz: string,
 ): { dow: number; minutesOfDay: number } {
-	const dtf = new Intl.DateTimeFormat("en-US", {
-		timeZone: tz,
-		weekday: "short",
-		hour: "2-digit",
-		minute: "2-digit",
-		second: "2-digit",
-		hour12: false,
-	});
+	const dtf = formatterFor(tz, "zoned");
 	const parts = dtf.formatToParts(new Date(utcMs));
 	const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "0";
 	const weekday = get("weekday");
@@ -93,6 +113,7 @@ export function zonedDowAndMinutes(
 
 /** Common timezones for UI select. */
 export const COMMON_TIMEZONES = [
+	"Europe/Brussels",
 	"Europe/Paris",
 	"Europe/London",
 	"Europe/Berlin",

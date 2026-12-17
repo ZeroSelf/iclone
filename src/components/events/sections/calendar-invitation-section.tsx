@@ -73,7 +73,7 @@ function renderPreview(form: InvitationForm): string {
 		"",
 		apply(form.calendarSignature),
 		"",
-		"—",
+		"---",
 		`Annuler le rendez-vous : ${sample.cancelUrl}`,
 		`Reprogrammer : ${sample.rescheduleUrl}`,
 	].join("\n");

@@ -10,8 +10,8 @@ interface StepperProps {
 }
 
 const STEPS = [
-	{ id: 1, label: "Vos informations" },
-	{ id: 2, label: "Choisissez un créneau" },
+	{ id: 1, label: "Tes informations" },
+	{ id: 2, label: "Ton créneau" },
 ] as const;
 
 export function BookingStepper({ current }: StepperProps) {

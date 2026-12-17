@@ -15,7 +15,6 @@ import {
 	Settings,
 	Users,
 } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -159,7 +158,7 @@ export function Sidebar() {
 			{/* ── Logo zone ── */}
 			<div
 				className={cn(
-					"flex items-center h-28 border-b border-[var(--border)] shrink-0",
+					"flex items-center h-16 border-b border-[var(--border)] shrink-0",
 					collapsed ? "justify-center px-0" : "px-5",
 				)}
 			>
@@ -167,25 +166,9 @@ export function Sidebar() {
 					href="/dashboard"
 					className="flex items-center focus-visible:outline-none"
 				>
-					{collapsed ? (
-						<Image
-							src="/logo-icon.png"
-							alt="iClone"
-							width={300}
-							height={300}
-							priority
-							className="h-24 w-24"
-						/>
-					) : (
-						<Image
-							src="/logo.png"
-							alt="iClone"
-							width={800}
-							height={300}
-							priority
-							className="h-28 w-auto"
-						/>
-					)}
+					<span className="text-base font-semibold tracking-tight text-[var(--ink)]">
+						{collapsed ? "LA" : "Les Architectes"}
+					</span>
 				</Link>
 			</div>
 

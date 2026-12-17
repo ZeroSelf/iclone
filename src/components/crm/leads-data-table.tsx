@@ -144,7 +144,7 @@ export function LeadsDataTable({
 				accessorKey: "email",
 				cell: ({ getValue }) => (
 					<span className="text-[var(--ink-muted)] text-xs truncate">
-						{(getValue() as string | undefined) ?? "—"}
+						{(getValue() as string | undefined) ?? "aucun"}
 					</span>
 				),
 				enableSorting: false,
@@ -156,7 +156,7 @@ export function LeadsDataTable({
 				accessorKey: "phone",
 				cell: ({ getValue }) => (
 					<span className="text-[var(--ink-muted)] text-xs font-mono">
-						{(getValue() as string | undefined) ?? "—"}
+						{(getValue() as string | undefined) ?? "aucun"}
 					</span>
 				),
 				enableSorting: false,
@@ -178,7 +178,7 @@ export function LeadsDataTable({
 				accessorKey: "phase",
 				cell: ({ getValue }) => (
 					<span className="text-xs text-[var(--ink-muted)]">
-						{(getValue() as string | undefined) ?? "—"}
+						{(getValue() as string | undefined) ?? "aucun"}
 					</span>
 				),
 				enableSorting: false,
@@ -188,7 +188,9 @@ export function LeadsDataTable({
 				id: "closer",
 				header: "Closer",
 				accessorKey: "closerUserId",
-				cell: () => <span className="text-xs text-[var(--ink-muted)]">—</span>,
+				cell: () => (
+					<span className="text-xs text-[var(--ink-muted)]">aucun</span>
+				),
 				enableSorting: false,
 			},
 			// Last activity
@@ -200,7 +202,7 @@ export function LeadsDataTable({
 					const ts = getValue() as number | undefined;
 					return (
 						<span className="text-xs text-[var(--ink-muted)]">
-							{ts ? formatRelativeDate(ts) : "—"}
+							{ts ? formatRelativeDate(ts) : "aucun"}
 						</span>
 					);
 				},

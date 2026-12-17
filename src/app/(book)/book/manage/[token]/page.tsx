@@ -6,6 +6,7 @@ import { CalendarX2, Loader2 } from "lucide-react";
 import { use, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { errorMessage } from "@/lib/error-message";
 import { cn } from "@/lib/utils";
 import { api } from "../../../../../../convex/_generated/api";
 
@@ -59,8 +60,7 @@ export default function CancelPage({ params }: PageProps) {
 			await cancelByToken({ token, reason: reason.trim() || undefined });
 			setCancelled(true);
 		} catch (err) {
-			const msg = err instanceof Error ? err.message : "Erreur inattendue";
-			toast.error(msg);
+			toast.error(errorMessage(err));
 		} finally {
 			setIsCancelling(false);
 		}
@@ -92,10 +92,10 @@ export default function CancelPage({ params }: PageProps) {
 						className="text-xl font-bold text-[var(--ink)] tracking-tight"
 						style={{ fontFamily: "var(--font-display)" }}
 					>
-						Annuler votre rendez-vous
+						Annuler ton rendez-vous
 					</h1>
 					<p className="text-sm text-[var(--ink-muted)]">
-						Votre rendez-vous du{" "}
+						Ton rendez-vous du{" "}
 						<span className="font-medium text-[var(--ink)] capitalize">
 							{dateLabel}
 						</span>{" "}
@@ -115,7 +115,7 @@ export default function CancelPage({ params }: PageProps) {
 						id="reason"
 						value={reason}
 						onChange={(e) => setReason(e.target.value)}
-						placeholder="Expliquez pourquoi vous souhaitez annuler..."
+						placeholder="Dis-moi pourquoi, si tu veux"
 						rows={3}
 						className={cn(
 							"w-full px-3 py-2 text-sm rounded-[var(--radius-md)] border resize-none",

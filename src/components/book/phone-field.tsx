@@ -91,6 +91,20 @@ export function PhoneField({
 
 	// Propagate changes
 	function handleLocalChange(raw: string) {
+		// Browsers autofill the full number: read its country instead of doubling it.
+		const full = raw.trim().replace(/^00/, "+");
+		if (full.startsWith("+")) {
+			const country = allCountries.find((c) => full.startsWith(c.dialCode));
+			if (!country) return;
+			const rest = full
+				.slice(country.dialCode.length)
+				.replace(/[^\d\s\-()]/g, "")
+				.trim();
+			setSelectedIso2(country.iso2);
+			setLocalNumber(rest);
+			onChange(rest ? `${country.dialCode} ${rest}` : "");
+			return;
+		}
 		// Only digits, spaces, dashes
 		const cleaned = raw.replace(/[^\d\s\-()]/g, "");
 		setLocalNumber(cleaned);

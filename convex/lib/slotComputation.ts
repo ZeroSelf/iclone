@@ -69,7 +69,9 @@ function isHostFreeForSlot(
 	if (hasBookingConflict) return false;
 
 	const hasGoogleConflict = hc.googleBusy.some(
-		(b) => slotStartMs < b.end && slotEndMs > b.start,
+		(b) =>
+			slotStartMs - bufferBeforeMs < b.end &&
+			slotEndMs + bufferAfterMs > b.start,
 	);
 	if (hasGoogleConflict) return false;
 

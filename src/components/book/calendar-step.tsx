@@ -11,11 +11,11 @@ import {
 	Globe,
 	Loader2,
 	MapPin,
-	Timer,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { errorMessage } from "@/lib/error-message";
 import { cn } from "@/lib/utils";
 import type { BookingResult, BookSessionData } from "@/types/book";
 import type {
@@ -73,7 +73,7 @@ const MONTH_NAMES = [
 	"Novembre",
 	"Décembre",
 ];
-const DOW_LABELS = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
+const DOW_LABELS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 
 function formatSlotTime(ms: number, tz: string, format: "h12" | "h24"): string {
 	return new Intl.DateTimeFormat("fr-FR", {
@@ -117,12 +117,6 @@ export function CalendarStep({
 	const [selectedSlot, setSelectedSlot] = useState<number | null>(null);
 	const [isConfirming, setIsConfirming] = useState(false);
 
-	// Reservation timer
-	const [secondsLeft, setSecondsLeft] = useState(
-		(event.reservationTimerMinutes ?? 10) * 60,
-	);
-	const [timerActive, setTimerActive] = useState(false);
-
 	// Disqualification check
 	const disqualified = useMemo(() => {
 		if (!event.disqualificationRules?.length) return false;
@@ -145,44 +139,6 @@ export function CalendarStep({
 	);
 
 	const createBooking = useAction(api.bookings.createBookingChecked);
-
-	// Timer activation
-	useEffect(() => {
-		if (selectedSlot !== null) setTimerActive(true);
-	}, [selectedSlot]);
-
-	useEffect(() => {
-		if (!timerActive || secondsLeft <= 0) return;
-		const interval = setInterval(() => {
-			setSecondsLeft((s) => {
-				if (s <= 1) {
-					clearInterval(interval);
-					setSelectedSlot(null);
-					setTimerActive(false);
-					toast.error(
-						"Le créneau a été libéré. Choisissez un nouveau créneau.",
-					);
-					return 0;
-				}
-				return s - 1;
-			});
-		}, 1000);
-		return () => clearInterval(interval);
-	}, [timerActive]);
-
-	useEffect(() => {
-		if (selectedSlot !== null) {
-			setSecondsLeft((event.reservationTimerMinutes ?? 10) * 60);
-		}
-	}, [selectedSlot, event.reservationTimerMinutes]);
-
-	const formatTimer = (secs: number) => {
-		const m = Math.floor(secs / 60)
-			.toString()
-			.padStart(2, "0");
-		const s = (secs % 60).toString().padStart(2, "0");
-		return `${m}:${s}`;
-	};
 
 	function prevMonth() {
 		if (viewMonth === 0) {
@@ -226,9 +182,9 @@ export function CalendarStep({
 				setIsConfirming(false);
 				return;
 			}
-			onSuccess(result as unknown as BookingResult);
+			onSuccess(result);
 		} catch (err) {
-			toast.error(err instanceof Error ? err.message : "Erreur inattendue");
+			toast.error(errorMessage(err));
 			setSelectedSlot(null);
 			setIsConfirming(false);
 		}
@@ -236,7 +192,7 @@ export function CalendarStep({
 
 	// Calendar grid
 	const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
-	const firstDow = new Date(viewYear, viewMonth, 1).getDay();
+	const firstDow = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7; // weeks start on Monday
 	const availableSet = new Set(availableDays ?? []);
 	const todayDate = new Date();
 	const isCurrentMonth =
@@ -308,22 +264,6 @@ export function CalendarStep({
 						</p>
 					)}
 				</div>
-
-				{timerActive && secondsLeft > 0 && (
-					<motion.div
-						initial={{ opacity: 0, y: 4 }}
-						animate={{ opacity: 1, y: 0 }}
-						className="flex items-center gap-2 text-xs text-[var(--warning)] bg-[var(--warning-soft)] rounded-[var(--radius-md)] px-3 py-2 border border-[var(--warning)]/20"
-					>
-						<Timer className="w-3 h-3 shrink-0" />
-						<span>
-							Créneau réservé pour{" "}
-							<span className="font-mono font-bold">
-								{formatTimer(secondsLeft)}
-							</span>
-						</span>
-					</motion.div>
-				)}
 			</div>
 
 			{/* Divider */}
@@ -426,9 +366,9 @@ export function CalendarStep({
 										isAvail &&
 											!isSelected &&
 											!isPast &&
-											"hover:bg-[var(--brand-soft)] hover:text-[var(--brand)] cursor-pointer text-[var(--ink)]",
+											"bg-[var(--brand-soft)] text-[var(--brand)] font-semibold cursor-pointer hover:bg-[var(--brand)] hover:text-white",
 										(!isAvail || isPast) &&
-											"text-[var(--ink-ghost)] cursor-not-allowed opacity-40",
+											"text-[var(--ink-ghost)]/60 cursor-not-allowed",
 									)}
 									aria-pressed={isSelected}
 								>
@@ -445,28 +385,6 @@ export function CalendarStep({
 							<span>{localTz.replace(/_/g, " ")}</span>
 							<span className="text-[var(--ink-ghost)]">
 								({formatTzOffset(localTz)})
-							</span>
-						</div>
-						<div className="flex items-center rounded-[var(--radius-sm)] border border-[var(--border)] overflow-hidden text-xs">
-							<span
-								className={cn(
-									"px-2.5 py-1",
-									timeFormat === "h12"
-										? "bg-[var(--brand)] text-white font-medium"
-										: "text-[var(--ink-ghost)]",
-								)}
-							>
-								12h
-							</span>
-							<span
-								className={cn(
-									"px-2.5 py-1",
-									timeFormat === "h24"
-										? "bg-[var(--brand)] text-white font-medium"
-										: "text-[var(--ink-ghost)]",
-								)}
-							>
-								24h
 							</span>
 						</div>
 					</div>
@@ -493,7 +411,7 @@ export function CalendarStep({
 											Aucun créneau disponible
 										</p>
 										<p className="text-xs text-[var(--ink-muted)]">
-											Choisissez un autre jour.
+											Choisis un autre jour.
 										</p>
 									</div>
 								) : (
@@ -581,7 +499,7 @@ export function CalendarStep({
 							animate={{ opacity: 1 }}
 							className="text-sm text-[var(--ink-ghost)] text-center py-4"
 						>
-							Sélectionnez un jour disponible pour voir les créneaux.
+							Choisis un jour pour voir les créneaux.
 						</motion.p>
 					)}
 				</div>

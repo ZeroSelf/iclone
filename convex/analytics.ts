@@ -92,11 +92,11 @@ export const getFunnelStats = query({
 		});
 		const contacts = filteredPartials.length;
 
-		// Calls — bookings with status confirmed
+		// Calls: every booking that was not cancelled
 		const allBookings = await ctx.db.query("bookings").collect();
 		const filteredBookings = allBookings.filter((b) => {
 			if (!inRange(b._creationTime, startMs, endMs)) return false;
-			if (b.status !== "confirmed") return false;
+			if (b.status === "cancelled") return false;
 			if (eventIds && !eventIds.includes(b.eventId)) return false;
 			return true;
 		});
@@ -140,7 +140,7 @@ export const getCallsCreatedByPeriod = query({
 		const allBookings = await ctx.db.query("bookings").collect();
 		const filtered = allBookings.filter((b) => {
 			if (!inRange(b._creationTime, startMs, endMs)) return false;
-			if (b.status !== "confirmed") return false;
+			if (b.status === "cancelled") return false;
 			if (eventIds && !eventIds.includes(b.eventId)) return false;
 			return true;
 		});

@@ -36,7 +36,7 @@ export default convexAuthNextjsMiddleware(
 			return nextjsMiddlewareRedirect(request, "/dashboard");
 		}
 	},
-	{ verbose: true },
+	{ verbose: false },
 );
 
 export const config = {

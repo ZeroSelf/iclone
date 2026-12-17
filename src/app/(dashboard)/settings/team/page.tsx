@@ -160,8 +160,8 @@ export default function TeamPage() {
 					<span className="font-medium text-[var(--ink)]">
 						Invitation par email
 					</span>{" "}
-					— Les nouveaux membres peuvent créer leur compte directement via la
-					page de signup. L'invitation automatique par email arrive en V1.5.
+					Les nouveaux membres peuvent créer leur compte directement via la page
+					de signup. L'invitation automatique par email arrive en V1.5.
 				</p>
 			</motion.div>
 

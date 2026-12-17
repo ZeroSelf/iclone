@@ -470,7 +470,7 @@ async function createGoogleEventForBooking(
 	const isGoogleMeet = event.location !== "custom";
 
 	const eventPayload: Record<string, unknown> = {
-		summary: `${event.name} — ${booking.prospectName}`,
+		summary: `${event.name} : ${booking.prospectName}`,
 		description,
 		start: {
 			dateTime: new Date(booking.startTime).toISOString(),

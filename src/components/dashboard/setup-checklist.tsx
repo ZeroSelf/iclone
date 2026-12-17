@@ -37,7 +37,7 @@ const ITEMS: ChecklistItem[] = [
 	{
 		key: "profileComplete",
 		label: "Compléter ton profil",
-		hint: "Nom + fuseau horaire — affichés sur les pages de booking.",
+		hint: "Nom + fuseau horaire, affichés sur les pages de booking.",
 		icon: UserCircle,
 		href: "/settings/profile",
 		cta: "Compléter",
@@ -69,7 +69,7 @@ const ITEMS: ChecklistItem[] = [
 	{
 		key: "resendConfigured",
 		label: "Configurer Resend (emails)",
-		hint: "Définis RESEND_API_KEY côté Convex — sans ça, pas d'email de confirmation/rappel.",
+		hint: "Définis RESEND_API_KEY côté Convex, sans ça, pas d'email de confirmation/rappel.",
 		icon: Mail,
 	},
 	{
@@ -123,7 +123,7 @@ export function SetupChecklist() {
 							Termine ta configuration
 						</h2>
 						<p className="text-xs text-[var(--ink-muted)] mt-0.5">
-							{completed}/{total} étapes complétées — il reste{" "}
+							{completed}/{total} étapes complétées, il reste{" "}
 							{total - completed} étape{total - completed > 1 ? "s" : ""} pour
 							commencer à recevoir des bookings.
 						</p>

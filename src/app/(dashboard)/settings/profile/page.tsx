@@ -120,8 +120,7 @@ export default function ProfilePage() {
 							{profile?.email ?? ""}
 						</p>
 						<p className="text-[11px] text-[var(--ink-ghost)] mt-1.5">
-							Modification de l'avatar disponible en V1.5 — stockage Convex
-							Files
+							Modification de l'avatar disponible en V1.5, stockage Convex Files
 						</p>
 					</div>
 				</div>

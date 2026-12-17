@@ -1,6 +1,6 @@
 // Email templates for Phase 12 — iClone transactional emails via Resend.
 //
-// Design: premium blue Endosia (#2563EB / cream #FAFBFE), Inter / system stack,
+// Design: premium blue Endosia (#0236C2 / cream #FAFBFE), Inter / system stack,
 // max-width 600px, responsive-safe table layout.
 //
 // Security: all user-controlled strings MUST be passed through escapeHtml()
@@ -40,10 +40,10 @@ function baseLayout(content: string): string {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <title>iClone</title>
+  <title>Les Architectes</title>
 </head>
-<body style="margin:0;padding:0;background:#F1F5FE;font-family:'Inter',-apple-system,'Helvetica Neue',Arial,sans-serif">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F1F5FE;min-height:100vh">
+<body style="margin:0;padding:0;background:#031953;font-family:'Inter',-apple-system,'Helvetica Neue',Arial,sans-serif">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#031953;min-height:100vh">
     <tr>
       <td align="center" style="padding:40px 16px 56px">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px">
@@ -51,29 +51,17 @@ function baseLayout(content: string): string {
           <!-- Logo header -->
           <tr>
             <td align="center" style="padding:0 0 28px">
-              <span style="display:inline-block;font-size:22px;font-weight:800;letter-spacing:-0.04em;color:#2563EB">
-                i<span style="color:#1E40AF">Clone</span>
-              </span>
+              <span style="font-family:Georgia,'Times New Roman',serif;font-size:18px;font-weight:600;letter-spacing:0.2em;text-transform:uppercase;color:#FFFFFF">Les Architectes</span>
             </td>
           </tr>
 
           <!-- Card -->
           <tr>
-            <td style="background:#FAFBFE;border-radius:20px;border:1px solid #DBEAFE;box-shadow:0 4px 24px rgba(37,99,235,0.08),0 1px 4px rgba(37,99,235,0.06);overflow:hidden">
-              <!-- Blue top stripe -->
-              <div style="height:4px;background:linear-gradient(90deg,#2563EB 0%,#3B82F6 50%,#93C5FD 100%)"></div>
+            <td style="background:#FFFFFF;border-radius:16px;overflow:hidden">
               <!-- Body -->
               <div style="padding:40px 40px 36px">
                 ${content}
               </div>
-            </td>
-          </tr>
-
-          <!-- Footer -->
-          <tr>
-            <td align="center" style="padding:28px 0 0">
-              <p style="margin:0 0 4px;font-size:11px;color:#94A3B8;letter-spacing:0.12em;text-transform:uppercase">Powered by iClone</p>
-              <p style="margin:0;font-size:11px;color:#CBD5E1">La plateforme de booking pour les équipes commerciales</p>
             </td>
           </tr>
 
@@ -91,7 +79,7 @@ function ctaButton(label: string, url: string): string {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:28px 0 8px">
   <tr>
     <td align="center">
-      <a href="${url}" style="display:inline-block;background:#2563EB;color:#FFFFFF;padding:13px 32px;border-radius:10px;text-decoration:none;font-size:14px;font-weight:600;letter-spacing:0.01em;box-shadow:0 4px 14px rgba(37,99,235,0.35)">${label}</a>
+      <a href="${url}" style="display:inline-block;background:#0236C2;color:#FFFFFF;padding:13px 32px;border-radius:10px;text-decoration:none;font-size:14px;font-weight:600;letter-spacing:0.01em;box-shadow:0 4px 14px rgba(2,54,194,0.3)">${label}</a>
     </td>
   </tr>
 </table>`;
@@ -99,13 +87,13 @@ function ctaButton(label: string, url: string): string {
 
 // Ghost / secondary link
 function secondaryLink(label: string, url: string): string {
-	return `<a href="${url}" style="color:#2563EB;text-decoration:underline;font-size:13px;font-weight:500">${label}</a>`;
+	return `<a href="${url}" style="color:#0236C2;text-decoration:underline;font-size:13px;font-weight:500">${label}</a>`;
 }
 
 // Info block (date, event, etc.)
 function infoBlock(lines: string[]): string {
 	return `
-<div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:12px;padding:20px 22px;margin:24px 0">
+<div style="background:#F3F6FD;border:1px solid #D5DEF5;border-radius:12px;padding:20px 22px;margin:24px 0">
   ${lines.join("\n  ")}
 </div>`;
 }
@@ -139,31 +127,31 @@ export function bookingConfirmationTemplate(
 	} = args;
 
 	const meetSection = meetUrl
-		? `<p style="margin:16px 0 0;font-size:14px;color:#64748B;line-height:1.6">
-        <strong style="color:#1E293B">Lien de réunion&nbsp;:</strong><br>
-        <a href="${meetUrl}" style="color:#2563EB;word-break:break-all">${meetUrl}</a>
+		? `<p style="margin:16px 0 0;font-size:14px;color:#56648C;line-height:1.6">
+        <strong style="color:#031953">Lien de réunion&nbsp;:</strong><br>
+        <a href="${meetUrl}" style="color:#0236C2;word-break:break-all">${meetUrl}</a>
       </p>`
-		: `<p style="margin:16px 0 0;font-size:13px;color:#94A3B8;line-height:1.6">Le lien de réunion vous sera transmis avant le rendez-vous.</p>`;
+		: `<p style="margin:16px 0 0;font-size:13px;color:#66739A;line-height:1.6">Tu recevras le lien de réunion avant l'appel.</p>`;
 
 	const hostLine = hostName
-		? `<p style="margin:4px 0 0;font-size:13px;color:#64748B">Avec <strong style="color:#1E293B">${escapeHtml(hostName)}</strong></p>`
+		? `<p style="margin:4px 0 0;font-size:13px;color:#56648C">Avec <strong style="color:#031953">${escapeHtml(hostName)}</strong></p>`
 		: "";
 
 	const content = `
-<h1 style="margin:0 0 8px;font-size:24px;font-weight:700;color:#0F172A;letter-spacing:-0.02em">Rendez-vous confirmé</h1>
-<p style="margin:0 0 28px;font-size:14px;color:#64748B;line-height:1.6">Bonjour ${escapeHtml(prospectFirstName)}, votre rendez-vous est bien enregistré.</p>
+<h1 style="margin:0 0 8px;font-size:24px;font-weight:700;color:#031953;letter-spacing:-0.02em">Rendez-vous confirmé</h1>
+<p style="margin:0 0 28px;font-size:14px;color:#56648C;line-height:1.6">Bonjour ${escapeHtml(prospectFirstName)}, ton rendez-vous est enregistré.</p>
 
 ${infoBlock([
-	`<p style="margin:0;font-size:16px;font-weight:600;color:#1E293B">${escapeHtml(eventName)}</p>`,
+	`<p style="margin:0;font-size:16px;font-weight:600;color:#031953">${escapeHtml(eventName)}</p>`,
 	hostLine,
-	`<p style="margin:8px 0 0;font-size:14px;color:#475569">${escapeHtml(dateTime)}</p>`,
+	`<p style="margin:8px 0 0;font-size:14px;color:#3B4A75">${escapeHtml(dateTime)}</p>`,
 	meetSection,
 ])}
 
-${ctaButton("Voir mes informations de rendez-vous", meetUrl ?? rescheduleUrl)}
+${meetUrl ? ctaButton("Rejoindre l'appel", meetUrl) : ""}
 
-<p style="margin:20px 0 0;font-size:13px;color:#94A3B8;line-height:1.7;text-align:center">
-  Besoin de changer ? &nbsp;${secondaryLink("Reprogrammer", rescheduleUrl)}&nbsp;&nbsp;·&nbsp;&nbsp;${secondaryLink("Annuler", cancelUrl)}
+<p style="margin:20px 0 0;font-size:13px;color:#66739A;line-height:1.7;text-align:center">
+  Besoin de changer ? &nbsp;${secondaryLink("Déplacer", rescheduleUrl)}&nbsp;&nbsp;·&nbsp;&nbsp;${secondaryLink("Annuler", cancelUrl)}
 </p>`;
 
 	return baseLayout(content);
@@ -201,9 +189,9 @@ export function hostNotificationTemplate(args: HostNotificationArgs): string {
 	const greeting = hostName ? `Bonjour ${escapeHtml(hostName)},` : "Bonjour,";
 
 	const meetSection = meetUrl
-		? `<p style="margin:12px 0 0;font-size:13px;color:#64748B">
-        <strong style="color:#1E293B">Meet&nbsp;:</strong>
-        <a href="${meetUrl}" style="color:#2563EB;margin-left:6px">${meetUrl}</a>
+		? `<p style="margin:12px 0 0;font-size:13px;color:#56648C">
+        <strong style="color:#031953">Meet&nbsp;:</strong>
+        <a href="${meetUrl}" style="color:#0236C2;margin-left:6px">${meetUrl}</a>
       </p>`
 		: "";
 
@@ -211,14 +199,14 @@ export function hostNotificationTemplate(args: HostNotificationArgs): string {
 		customAnswers && Object.keys(customAnswers).length > 0
 			? `
 <div style="margin:24px 0 0">
-  <p style="margin:0 0 10px;font-size:13px;font-weight:600;color:#475569;text-transform:uppercase;letter-spacing:0.06em">Réponses du formulaire</p>
+  <p style="margin:0 0 10px;font-size:13px;font-weight:600;color:#3B4A75;text-transform:uppercase;letter-spacing:0.06em">Réponses du formulaire</p>
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">
     ${Object.entries(customAnswers)
 			.map(
 				([q, a]) => `
     <tr>
-      <td style="padding:8px 12px;font-size:13px;color:#64748B;vertical-align:top;width:40%;border-bottom:1px solid #E2E8F0">${escapeHtml(q)}</td>
-      <td style="padding:8px 12px;font-size:13px;color:#1E293B;vertical-align:top;border-bottom:1px solid #E2E8F0">${escapeHtml(a)}</td>
+      <td style="padding:8px 12px;font-size:13px;color:#56648C;vertical-align:top;width:40%;border-bottom:1px solid #E2E8F0">${escapeHtml(q)}</td>
+      <td style="padding:8px 12px;font-size:13px;color:#031953;vertical-align:top;border-bottom:1px solid #E2E8F0">${escapeHtml(a)}</td>
     </tr>`,
 			)
 			.join("")}
@@ -227,22 +215,22 @@ export function hostNotificationTemplate(args: HostNotificationArgs): string {
 			: "";
 
 	const content = `
-<h1 style="margin:0 0 8px;font-size:24px;font-weight:700;color:#0F172A;letter-spacing:-0.02em">Nouveau rendez-vous</h1>
-<p style="margin:0 0 28px;font-size:14px;color:#64748B;line-height:1.6">${escapeHtml(greeting)} un prospect vient de réserver.</p>
+<h1 style="margin:0 0 8px;font-size:24px;font-weight:700;color:#031953;letter-spacing:-0.02em">Nouveau rendez-vous</h1>
+<p style="margin:0 0 28px;font-size:14px;color:#56648C;line-height:1.6">${escapeHtml(greeting)} un prospect vient de réserver.</p>
 
 ${infoBlock([
-	`<p style="margin:0;font-size:16px;font-weight:600;color:#1E293B">${escapeHtml(prospectName)}</p>`,
+	`<p style="margin:0;font-size:16px;font-weight:600;color:#031953">${escapeHtml(prospectName)}</p>`,
 	prospectEmail
-		? `<p style="margin:4px 0 0;font-size:13px;color:#64748B">${escapeHtml(prospectEmail)}</p>`
+		? `<p style="margin:4px 0 0;font-size:13px;color:#56648C">${escapeHtml(prospectEmail)}</p>`
 		: "",
-	`<p style="margin:2px 0 0;font-size:13px;color:#64748B">${escapeHtml(prospectPhone)}</p>`,
-	`<p style="margin:10px 0 0;font-size:14px;color:#475569"><strong style="color:#1E293B">${escapeHtml(eventName)}</strong> — ${escapeHtml(dateTime)}</p>`,
+	`<p style="margin:2px 0 0;font-size:13px;color:#56648C">${escapeHtml(prospectPhone)}</p>`,
+	`<p style="margin:10px 0 0;font-size:14px;color:#3B4A75"><strong style="color:#031953">${escapeHtml(eventName)}</strong>, ${escapeHtml(dateTime)}</p>`,
 	meetSection,
 ])}
 
 ${answersSection}
 
-${ctaButton("Ouvrir dans iClone", dashboardUrl)}`;
+${ctaButton("Voir ses informations", dashboardUrl)}`;
 
 	return baseLayout(content);
 }
@@ -272,26 +260,26 @@ export function reminderTemplate(args: ReminderArgs): string {
 
 	const meetSection = meetUrl
 		? ctaButton("Rejoindre la réunion", meetUrl)
-		: `<p style="margin:20px 0;font-size:13px;color:#94A3B8;text-align:center">Le lien de réunion vous sera transmis avant le rendez-vous.</p>`;
+		: `<p style="margin:20px 0;font-size:13px;color:#66739A;text-align:center">Tu recevras le lien de réunion avant l'appel.</p>`;
 
 	const hostLine = hostName
-		? `<p style="margin:4px 0 0;font-size:13px;color:#64748B">Avec <strong style="color:#1E293B">${escapeHtml(hostName)}</strong></p>`
+		? `<p style="margin:4px 0 0;font-size:13px;color:#56648C">Avec <strong style="color:#031953">${escapeHtml(hostName)}</strong></p>`
 		: "";
 
 	const content = `
-<h1 style="margin:0 0 8px;font-size:24px;font-weight:700;color:#0F172A;letter-spacing:-0.02em">Rappel — dans 2 heures</h1>
-<p style="margin:0 0 28px;font-size:14px;color:#64748B;line-height:1.6">Bonjour ${escapeHtml(prospectFirstName)}, votre rendez-vous approche.</p>
+<h1 style="margin:0 0 8px;font-size:24px;font-weight:700;color:#031953;letter-spacing:-0.02em">C'est dans 2 heures</h1>
+<p style="margin:0 0 28px;font-size:14px;color:#56648C;line-height:1.6">Bonjour ${escapeHtml(prospectFirstName)}, on se parle bientôt.</p>
 
 ${infoBlock([
-	`<p style="margin:0;font-size:16px;font-weight:600;color:#1E293B">${escapeHtml(eventName)}</p>`,
+	`<p style="margin:0;font-size:16px;font-weight:600;color:#031953">${escapeHtml(eventName)}</p>`,
 	hostLine,
-	`<p style="margin:8px 0 0;font-size:14px;color:#475569">${escapeHtml(dateTime)}</p>`,
+	`<p style="margin:8px 0 0;font-size:14px;color:#3B4A75">${escapeHtml(dateTime)}</p>`,
 ])}
 
 ${meetSection}
 
-<p style="margin:16px 0 0;font-size:13px;color:#94A3B8;line-height:1.7;text-align:center">
-  Vous ne pouvez plus venir ? &nbsp;${secondaryLink("Annuler le rendez-vous", cancelUrl)}
+<p style="margin:16px 0 0;font-size:13px;color:#66739A;line-height:1.7;text-align:center">
+  Un empêchement ? &nbsp;${secondaryLink("Annuler le rendez-vous", cancelUrl)}
 </p>`;
 
 	return baseLayout(content);
@@ -314,7 +302,7 @@ export function cancellationTemplate(args: CancellationArgs): string {
 		args;
 
 	const reasonLine = reason
-		? `<p style="margin:10px 0 0;font-size:13px;color:#64748B;font-style:italic">Motif&nbsp;: ${escapeHtml(reason)}</p>`
+		? `<p style="margin:10px 0 0;font-size:13px;color:#56648C;font-style:italic">Motif&nbsp;: ${escapeHtml(reason)}</p>`
 		: "";
 
 	const rescheduleSection = rescheduleUrl
@@ -322,18 +310,18 @@ export function cancellationTemplate(args: CancellationArgs): string {
 		: "";
 
 	const content = `
-<h1 style="margin:0 0 8px;font-size:24px;font-weight:700;color:#0F172A;letter-spacing:-0.02em">Rendez-vous annulé</h1>
-<p style="margin:0 0 28px;font-size:14px;color:#64748B;line-height:1.6">Bonjour ${escapeHtml(prospectFirstName)}, votre rendez-vous a bien été annulé.</p>
+<h1 style="margin:0 0 8px;font-size:24px;font-weight:700;color:#031953;letter-spacing:-0.02em">Rendez-vous annulé</h1>
+<p style="margin:0 0 28px;font-size:14px;color:#56648C;line-height:1.6">Bonjour ${escapeHtml(prospectFirstName)}, ton rendez-vous est annulé.</p>
 
 ${infoBlock([
-	`<p style="margin:0;font-size:15px;font-weight:600;color:#1E293B">${escapeHtml(eventName)}</p>`,
-	`<p style="margin:6px 0 0;font-size:14px;color:#475569">${escapeHtml(dateTime)}</p>`,
+	`<p style="margin:0;font-size:15px;font-weight:600;color:#031953">${escapeHtml(eventName)}</p>`,
+	`<p style="margin:6px 0 0;font-size:14px;color:#3B4A75">${escapeHtml(dateTime)}</p>`,
 	reasonLine,
 ])}
 
 ${rescheduleSection}
 
-<p style="margin:24px 0 0;font-size:13px;color:#94A3B8;line-height:1.7;text-align:center">Si vous avez des questions, n'hésitez pas à nous contacter.</p>`;
+<p style="margin:24px 0 0;font-size:13px;color:#66739A;line-height:1.7;text-align:center">Tu peux reprendre un créneau quand tu veux.</p>`;
 
 	return baseLayout(content);
 }
@@ -364,19 +352,19 @@ export function rescheduleTemplate(args: RescheduleArgs): string {
 	} = args;
 
 	const hostLine = hostName
-		? `<p style="margin:4px 0 0;font-size:13px;color:#64748B">Avec <strong style="color:#1E293B">${escapeHtml(hostName)}</strong></p>`
+		? `<p style="margin:4px 0 0;font-size:13px;color:#56648C">Avec <strong style="color:#031953">${escapeHtml(hostName)}</strong></p>`
 		: "";
 
 	const meetSection = meetUrl
-		? `<p style="margin:12px 0 0;font-size:13px;color:#64748B">
-        <strong style="color:#1E293B">Meet&nbsp;:</strong>
-        <a href="${meetUrl}" style="color:#2563EB;margin-left:6px">${meetUrl}</a>
+		? `<p style="margin:12px 0 0;font-size:13px;color:#56648C">
+        <strong style="color:#031953">Meet&nbsp;:</strong>
+        <a href="${meetUrl}" style="color:#0236C2;margin-left:6px">${meetUrl}</a>
       </p>`
 		: "";
 
 	const content = `
-<h1 style="margin:0 0 8px;font-size:24px;font-weight:700;color:#0F172A;letter-spacing:-0.02em">Rendez-vous replanifié</h1>
-<p style="margin:0 0 28px;font-size:14px;color:#64748B;line-height:1.6">Bonjour ${escapeHtml(prospectFirstName)}, votre rendez-vous a été déplacé.</p>
+<h1 style="margin:0 0 8px;font-size:24px;font-weight:700;color:#031953;letter-spacing:-0.02em">Rendez-vous déplacé</h1>
+<p style="margin:0 0 28px;font-size:14px;color:#56648C;line-height:1.6">Bonjour ${escapeHtml(prospectFirstName)}, ton rendez-vous a changé d'heure.</p>
 
 <div style="background:#FFF7ED;border:1px solid #FED7AA;border-radius:12px;padding:14px 18px;margin:0 0 16px">
   <p style="margin:0;font-size:12px;font-weight:600;color:#9A3412;text-transform:uppercase;letter-spacing:0.06em">Ancien créneau</p>
@@ -384,16 +372,16 @@ export function rescheduleTemplate(args: RescheduleArgs): string {
 </div>
 
 ${infoBlock([
-	`<p style="margin:0;font-size:12px;font-weight:600;color:#1D4ED8;text-transform:uppercase;letter-spacing:0.06em">Nouveau créneau</p>`,
-	`<p style="margin:4px 0 0;font-size:16px;font-weight:600;color:#1E293B">${escapeHtml(newDateTime)}</p>`,
-	`<p style="margin:6px 0 0;font-size:14px;color:#475569">${escapeHtml(eventName)}</p>`,
+	`<p style="margin:0;font-size:12px;font-weight:600;color:#0236C2;text-transform:uppercase;letter-spacing:0.06em">Nouveau créneau</p>`,
+	`<p style="margin:4px 0 0;font-size:16px;font-weight:600;color:#031953">${escapeHtml(newDateTime)}</p>`,
+	`<p style="margin:6px 0 0;font-size:14px;color:#3B4A75">${escapeHtml(eventName)}</p>`,
 	hostLine,
 	meetSection,
 ])}
 
-${ctaButton("Voir mon rendez-vous", meetUrl ?? cancelUrl)}
+${meetUrl ? ctaButton("Rejoindre l'appel", meetUrl) : ""}
 
-<p style="margin:20px 0 0;font-size:13px;color:#94A3B8;line-height:1.7;text-align:center">
+<p style="margin:20px 0 0;font-size:13px;color:#66739A;line-height:1.7;text-align:center">
   ${secondaryLink("Annuler le rendez-vous", cancelUrl)}
 </p>`;
 

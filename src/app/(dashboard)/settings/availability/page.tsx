@@ -217,7 +217,7 @@ export default function AvailabilityPage() {
 			return next;
 		});
 		setIsDirty(true);
-		toast.info("Copié sur les jours ouvrables (Lun–Ven)");
+		toast.info("Copié sur les jours ouvrables (lundi à vendredi)");
 	}
 
 	function copyToWeekend() {
@@ -239,7 +239,7 @@ export default function AvailabilityPage() {
 			return next;
 		});
 		setIsDirty(true);
-		toast.info("Copié sur le weekend (Sam–Dim)");
+		toast.info("Copié sur le weekend (samedi et dimanche)");
 	}
 
 	async function handleSave() {
@@ -371,7 +371,7 @@ export default function AvailabilityPage() {
 				>
 					<div className="card-premium p-5 sticky top-8">
 						<h3 className="text-sm font-semibold text-[var(--ink)] font-[family-name:var(--font-display)] mb-4">
-							Aperçu — 7 prochains jours
+							Aperçu des 7 prochains jours
 						</h3>
 						{preview === undefined ? (
 							<div className="space-y-2">
@@ -412,7 +412,7 @@ export default function AvailabilityPage() {
 															key={i}
 															className="text-[10px] font-medium text-[var(--success)] bg-white/60 px-1.5 py-0.5 rounded"
 														>
-															{w.start}–{w.end}
+															{w.start} à {w.end}
 														</span>
 													))}
 												</div>
@@ -490,7 +490,7 @@ function DayRow({
 				)}
 				{day.enabled && day.windows.length === 0 && (
 					<span className="text-xs text-[var(--warning)]">
-						Aucune plage — ajoute une fenêtre
+						Aucune plage, ajoute une fenêtre
 					</span>
 				)}
 			</div>
@@ -563,7 +563,7 @@ function WindowRow({
 				</SelectContent>
 			</Select>
 
-			<span className="text-xs text-[var(--ink-ghost)]">–</span>
+			<span className="text-xs text-[var(--ink-ghost)]">à</span>
 
 			{/* End */}
 			<Select

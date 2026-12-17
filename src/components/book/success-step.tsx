@@ -83,7 +83,7 @@ export function SuccessStep({ event, result }: SuccessStepProps) {
 					className="text-2xl md:text-3xl font-bold text-[var(--ink)] tracking-tight"
 					style={{ fontFamily: "var(--font-display)" }}
 				>
-					{event.confirmationTitle ?? "Votre rendez-vous est confirmé."}
+					{event.confirmationTitle ?? "Ton rendez-vous est confirmé"}
 				</h2>
 				{event.confirmationMessage && (
 					<p className="text-sm text-[var(--ink-muted)] max-w-md">
@@ -100,7 +100,7 @@ export function SuccessStep({ event, result }: SuccessStepProps) {
 					"bg-[var(--surface-raised)] px-5 py-4 text-sm text-[var(--ink-muted)] space-y-1",
 				)}
 			>
-				<p className="font-semibold text-[var(--ink)] capitalize">
+				<p className="font-semibold text-[var(--ink)] first-letter:uppercase">
 					{dateLabel}
 				</p>
 				<p>Durée : {event.durationMinutes} minutes</p>
@@ -133,8 +133,7 @@ export function SuccessStep({ event, result }: SuccessStepProps) {
 							</a>
 						) : (
 							<p className="text-xs text-[var(--ink-muted)]">
-								Le lien de connexion te sera envoyé par email avant le
-								rendez-vous.
+								Tu recevras le lien avant l'appel.
 							</p>
 						)}
 					</div>
@@ -147,17 +146,34 @@ export function SuccessStep({ event, result }: SuccessStepProps) {
 					variants={itemVariants}
 					className="text-xs text-[var(--ink-ghost)]"
 				>
-					Redirection automatique dans {countdown}s...
+					La suite s'ouvre dans {countdown} s
 				</motion.p>
 			)}
 
-			{/* Hint — reschedule/cancel via Google Calendar invite */}
+			{/* Move or cancel */}
 			<motion.p
 				variants={itemVariants}
 				className="text-xs text-[var(--ink-ghost)] text-center max-w-sm"
 			>
-				Pour replanifier ou annuler, utilise les liens dans l'invitation Google
-				Calendar que tu viens de recevoir.
+				Un empêchement ?{" "}
+				{event.allowReschedule && (
+					<>
+						<a
+							className="text-[var(--brand)] underline"
+							href={`/book/reschedule/${result.rescheduleToken}`}
+						>
+							Déplacer
+						</a>{" "}
+						ou{" "}
+					</>
+				)}
+				<a
+					className="text-[var(--brand)] underline"
+					href={`/book/manage/${result.cancelToken}`}
+				>
+					annuler
+				</a>
+				.
 			</motion.p>
 		</motion.div>
 	);

@@ -51,6 +51,20 @@ export const capturePartialLead = mutation({
 			.withIndex("by_sessionId", (q) => q.eq("sessionId", args.sessionId))
 			.first();
 
+		// Public and without login: refuse a flood (30 new visitors within a minute).
+		if (!existing) {
+			const recent = await ctx.db.query("partialLeads").order("desc").take(30);
+			if (recent.length === 30 && recent[29]!._creationTime > now - 60_000)
+				return null;
+		}
+		if (
+			args.firstName.length > 100 ||
+			args.lastName.length > 100 ||
+			args.phone.length > 40 ||
+			(args.formAnswers?.length ?? 0) > 20_000
+		)
+			return null;
+
 		let partialLeadId = existing?._id;
 		const isInsert = !existing;
 
@@ -95,10 +109,25 @@ export const capturePartialLead = mutation({
 		if (!partialLeadId) return null;
 
 		// 4. Upsert the real leads row immediately (CRM sees it as "potentiel")
-		const lead = await _findLeadByAnyKey(ctx, {
+		const matched = await _findLeadByAnyKey(ctx, {
 			phone: args.phone,
 			email: args.email,
 		});
+		// Captures fire while the phone is being typed. Without this, "+3247" and the
+		// full number would each create a lead.
+		const own = existing?.promotedLeadId
+			? await ctx.db.get(existing.promotedLeadId)
+			: null;
+		const lead = matched ?? own;
+		if (
+			matched &&
+			own &&
+			own._id !== matched._id &&
+			own.sessionId === args.sessionId &&
+			!existing?.bookingId
+		) {
+			await ctx.db.delete(own._id);
+		}
 
 		const UNTOUCHED_STATUSES = new Set<string>(["potentiel", "qualifie"]);
 
@@ -111,13 +140,20 @@ export const capturePartialLead = mutation({
 			const statusPatch = UNTOUCHED_STATUSES.has(lead.status)
 				? { status: "potentiel" as const }
 				: {};
+			// A visitor who types someone else's number must not rewrite that person.
+			const identityPatch =
+				lead.sessionId === args.sessionId
+					? {
+							firstName: args.firstName,
+							lastName: args.lastName,
+							phone: args.phone,
+							phoneNormalized: normPhone || undefined,
+							email: args.email ?? lead.email,
+							emailNormalized: normEmail || lead.emailNormalized,
+						}
+					: {};
 			await ctx.db.patch(lead._id, {
-				firstName: args.firstName,
-				lastName: args.lastName,
-				phone: args.phone,
-				phoneNormalized: normPhone || undefined,
-				email: args.email ?? lead.email,
-				emailNormalized: normEmail || lead.emailNormalized,
+				...identityPatch,
 				formAnswers: args.formAnswers ?? lead.formAnswers,
 				eventId: event._id,
 				eventSlug: event.slug,

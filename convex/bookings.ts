@@ -14,7 +14,7 @@
 //   Phase 9 will add the transactional reserve/finalize/rollback trio with real
 //   Google API integration. All TODO markers are tagged // TODO Phase 9.
 
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
@@ -30,11 +30,11 @@ import { getAuthenticatedUser, isAdminUser } from "./lib/auth";
 import { isDisqualified } from "./lib/disqualification";
 import {
 	computeSlotsForDay,
-	type HostCtxForCompute,
+	hasAnySlotForDay,
 	normalizeAlwaysAvailableDays,
 	type SlotCandidate,
 } from "./lib/slotComputation";
-import { startOfDayInTz, zonedDowAndMinutes } from "./lib/tz";
+import { dayMarkerInTz, startOfDayInTz, zonedDowAndMinutes } from "./lib/tz";
 
 // ============================================================
 // CONSTANTS
@@ -65,10 +65,89 @@ function randomToken(): string {
 	return crypto.randomUUID().replace(/-/g, "");
 }
 
-function startOfDayUTC(ts: number): number {
-	const d = new Date(ts);
-	d.setUTCHours(0, 0, 0, 0);
-	return d.getTime();
+// Is this calendar day open for booking at all (past, weekend, rolling window)?
+// `dayMarker` is tz-naive (Date.UTC(y, m, d)). The only place that knows the rule.
+function isDayOpen(
+	event: Doc<"events">,
+	dayMarker: number,
+	nowMs: number,
+	mode: "new" | "reschedule" = "new",
+): boolean {
+	const today = dayMarkerInTz(nowMs, event.timezone);
+	if (dayMarker < today) return false;
+
+	const dow = new Date(dayMarker).getUTCDay();
+	if (event.businessDaysOnly && (dow === 0 || dow === 6)) return false;
+
+	const rangeDays =
+		mode === "reschedule"
+			? (event.rescheduleRangeDays ?? event.rangeDays)
+			: event.rangeDays;
+	if (event.rangeType !== "rolling" || !rangeDays) return true;
+
+	const daysAhead = Math.round((dayMarker - today) / MS_PER_DAY);
+	if (daysAhead <= rangeDays) return true;
+	return (
+		daysAhead <= ALWAYS_AVAILABLE_MAX_DAYS &&
+		normalizeAlwaysAvailableDays(event.alwaysAvailableDays).includes(dow)
+	);
+}
+
+// Nothing can start before this instant (minimum notice, 30 minutes at least).
+function earliestStart(event: Doc<"events">, nowMs: number): number {
+	return (
+		nowMs + Math.max((event.minimumNoticeHours ?? 0) * 60, 30) * MS_PER_MIN
+	);
+}
+
+function slotInput(
+	event: Doc<"events">,
+	dayMarker: number,
+	nowMs: number,
+	hosts: HostCtxRich[],
+) {
+	return {
+		dayStart: startOfDayInTz(dayMarker, event.timezone),
+		cutoff: earliestStart(event, nowMs),
+		durationMin: event.durationMinutes,
+		bufferBeforeMs: (event.bufferBeforeMinutes ?? 0) * MS_PER_MIN,
+		bufferAfterMs: (event.bufferAfterMinutes ?? 0) * MS_PER_MIN,
+		slotIncrementMin: event.slotIncrementMinutes ?? 15,
+		timeFormat: event.timeFormat ?? ("h24" as const),
+		hosts,
+	};
+}
+
+// The slots of one day, used both to show them and to check the one requested.
+async function slotsForDay(
+	ctx: QueryCtx | MutationCtx,
+	event: Doc<"events">,
+	dayMarker: number,
+	opts: {
+		mode?: "new" | "reschedule";
+		restrictToHostUserId?: Id<"users">;
+		moving?: Doc<"bookings"> | null;
+	} = {},
+): Promise<SlotCandidate[]> {
+	const nowMs = Date.now();
+	if (!isDayOpen(event, dayMarker, nowMs, opts.mode)) return [];
+	const hosts = await getEligibleHosts(
+		ctx,
+		event._id,
+		opts.restrictToHostUserId,
+	);
+	if (hosts.length === 0) return [];
+	const dayStart = startOfDayInTz(dayMarker, event.timezone);
+	const dayEnd = startOfDayInTz(dayMarker + MS_PER_DAY, event.timezone);
+	const hostCtxs = await buildHostCtxs(
+		ctx,
+		hosts,
+		event.timezone,
+		dayStart,
+		dayEnd,
+		opts.moving,
+	);
+	return computeSlotsForDay(slotInput(event, dayMarker, nowMs, hostCtxs));
 }
 
 // A booking counts as an active conflict unless it is a "pending" hold that has
@@ -128,6 +207,7 @@ async function buildHostCtxs(
 	eventTz: string,
 	dayStart: number,
 	dayEnd: number,
+	moving?: Doc<"bookings"> | null, // the booking being rescheduled never blocks itself
 ): Promise<HostCtxRich[]> {
 	return Promise.all(
 		hosts.map(async (h): Promise<HostCtxRich> => {
@@ -176,6 +256,7 @@ async function buildHostCtxs(
 					(b) =>
 						(b.status === "confirmed" || b.status === "rescheduled") &&
 						b.endTime > dayStart - MS_PER_DAY &&
+						b._id !== moving?._id &&
 						isActiveSeatHold(b),
 				)
 				.map((b) => ({ startTime: b.startTime, endTime: b.endTime }));
@@ -193,6 +274,10 @@ async function buildHostCtxs(
 
 			const googleBusy: BusyBlock[] = busyRows
 				.filter((b) => b.start < dayEnd && b.end > dayStart)
+				.filter(
+					(b) =>
+						!moving?.googleEventId || b.googleEventId !== moving.googleEventId,
+				)
 				.filter((b) =>
 					conflictCalIds ? conflictCalIds.has(b.calendarId) : true,
 				)
@@ -248,71 +333,39 @@ export const getAvailableDays = query({
 		slug: v.string(),
 		month: v.number(), // 0-indexed (Jan=0)
 		year: v.number(),
-		mode: v.optional(v.union(v.literal("new"), v.literal("reschedule"))),
-		restrictToHostUserId: v.optional(v.id("users")),
+		rescheduleToken: v.optional(v.string()),
 	},
-	handler: async (ctx, { slug, month, year, mode, restrictToHostUserId }) => {
-		const event = await ctx.db
-			.query("events")
-			.withIndex("by_slug", (q) => q.eq("slug", slug))
-			.first();
-		if (!event || !event.isActive) return [];
+	handler: async (ctx, { slug, month, year, rescheduleToken }) => {
+		const found = await findEventForPicker(ctx, slug, rescheduleToken);
+		if (!found) return [];
+		const { event, moving, mode, restrictToHostUserId } = found;
+
+		const nowMs = Date.now();
+		const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+		const open: number[] = [];
+		for (let day = 1; day <= daysInMonth; day++) {
+			const marker = Date.UTC(year, month, day);
+			if (isDayOpen(event, marker, nowMs, mode)) open.push(marker);
+		}
+		if (open.length === 0) return [];
 
 		const hosts = await getEligibleHosts(ctx, event._id, restrictToHostUserId);
 		if (hosts.length === 0) return [];
-
-		// Build covered DOW set for cheap pre-filter
-		const coveredDow = new Set<number>();
-		for (const h of hosts) {
-			const rows = await ctx.db
-				.query("userAvailability")
-				.withIndex("by_userId", (q) => q.eq("userId", h.userId))
-				.collect();
-			for (const r of rows) coveredDow.add(r.dayOfWeek);
-		}
-
-		const now = Date.now();
-		const todayStart = startOfDayUTC(now);
-		const eventTz = event.timezone;
-
-		const effectiveRangeDays =
-			mode === "reschedule"
-				? (event.rescheduleRangeDays ?? event.rangeDays)
-				: event.rangeDays;
-
-		const rollingLimit =
-			event.rangeType === "rolling" && effectiveRangeDays
-				? todayStart + effectiveRangeDays * MS_PER_DAY
-				: Number.POSITIVE_INFINITY;
-
-		const alwaysOpenDows = new Set(
-			normalizeAlwaysAvailableDays(event.alwaysAvailableDays),
+		const hostCtxs = await buildHostCtxs(
+			ctx,
+			hosts,
+			event.timezone,
+			startOfDayInTz(open[0]!, event.timezone),
+			startOfDayInTz(open[open.length - 1]! + MS_PER_DAY, event.timezone),
+			moving,
 		);
-		const safetyLimit = todayStart + ALWAYS_AVAILABLE_MAX_DAYS * MS_PER_DAY;
-		const minimumNoticeMs = (event.minimumNoticeHours ?? 0) * 60 * MS_PER_MIN;
-		const earliestAllowedDay = startOfDayUTC(now + minimumNoticeMs);
 
-		const daysInMonth = new Date(year, month + 1, 0).getDate();
-		const out: number[] = [];
-
-		for (let day = 1; day <= daysInMonth; day++) {
-			const ts = Date.UTC(year, month, day);
-			if (ts < todayStart) continue;
-			if (ts < earliestAllowedDay) continue;
-
-			const dow = new Date(ts).getUTCDay();
-
-			if (ts > rollingLimit) {
-				if (!alwaysOpenDows.has(dow) || ts > safetyLimit) continue;
-			}
-
-			if (event.businessDaysOnly && (dow === 0 || dow === 6)) continue;
-			if (!coveredDow.has(dow)) continue;
-
-			out.push(day);
-		}
-
-		return out;
+		// Only days with at least one real slot: a full day must not look open.
+		return open
+			.filter((marker) =>
+				hasAnySlotForDay(slotInput(event, marker, nowMs, hostCtxs)),
+			)
+			.map((marker) => new Date(marker).getUTCDate());
 	},
 });
 
@@ -321,85 +374,50 @@ export const getAvailableSlotsStatic = query({
 	args: {
 		slug: v.string(),
 		dateMs: v.number(), // Date.UTC(y, m, d) — tz-naive day marker from client
-		mode: v.optional(v.union(v.literal("new"), v.literal("reschedule"))),
-		restrictToHostUserId: v.optional(v.id("users")),
+		rescheduleToken: v.optional(v.string()),
 	},
 	handler: async (
 		ctx,
-		{ slug, dateMs, mode, restrictToHostUserId },
+		{ slug, dateMs, rescheduleToken },
 	): Promise<SlotCandidate[]> => {
-		const event = await ctx.db
-			.query("events")
-			.withIndex("by_slug", (q) => q.eq("slug", slug))
-			.first();
-		if (!event || !event.isActive) return [];
-
-		const hosts = await getEligibleHosts(ctx, event._id, restrictToHostUserId);
-		if (hosts.length === 0) return [];
-
-		const now = Date.now();
-		const eventTz = event.timezone;
-
-		// Day boundaries in the event's presentation timezone (gotcha G1).
-		const dayStart = startOfDayInTz(dateMs, eventTz);
-		const dayEnd = startOfDayInTz(dateMs + MS_PER_DAY, eventTz);
-
-		if (dayEnd <= now) return [];
-
-		// Rolling window check — mirrors validateSlotGuards (gotcha G2).
-		const effectiveRangeDays =
-			mode === "reschedule"
-				? (event.rescheduleRangeDays ?? event.rangeDays)
-				: event.rangeDays;
-		const alwaysOpenDows = new Set(
-			normalizeAlwaysAvailableDays(event.alwaysAvailableDays),
-		);
-		if (event.rangeType === "rolling" && effectiveRangeDays) {
-			const todayStart = startOfDayInTz(now, eventTz);
-			const windowEnd = todayStart + effectiveRangeDays * MS_PER_DAY;
-			const safetyLimit = todayStart + ALWAYS_AVAILABLE_MAX_DAYS * MS_PER_DAY;
-			if (dayStart > windowEnd) {
-				const { dow: dayDow } = zonedDowAndMinutes(
-					dayStart + 12 * 60 * MS_PER_MIN,
-					eventTz,
-				);
-				if (!alwaysOpenDows.has(dayDow) || dayStart > safetyLimit) return [];
-			}
-		}
-
-		if (event.businessDaysOnly) {
-			const { dow } = zonedDowAndMinutes(
-				dayStart + 12 * 60 * MS_PER_MIN,
-				eventTz,
-			);
-			if (dow === 0 || dow === 6) return [];
-		}
-
-		const minimumNoticeMs = (event.minimumNoticeHours ?? 0) * 60 * MS_PER_MIN;
-		const earliestAllowed = now + minimumNoticeMs;
-		const cutoff = Math.max(earliestAllowed, now + 30 * MS_PER_MIN);
-
-		const hostCtxs = await buildHostCtxs(ctx, hosts, eventTz, dayStart, dayEnd);
-
-		return computeSlotsForDay({
-			dayStart,
-			cutoff,
-			durationMin: event.durationMinutes,
-			bufferBeforeMs: (event.bufferBeforeMinutes ?? 0) * MS_PER_MIN,
-			bufferAfterMs: (event.bufferAfterMinutes ?? 0) * MS_PER_MIN,
-			slotIncrementMin: event.slotIncrementMinutes ?? 15,
-			timeFormat: event.timeFormat ?? "h24",
-			hosts: hostCtxs.map(
-				(hc): HostCtxForCompute => ({
-					tz: hc.tz,
-					windowsByDow: hc.windowsByDow,
-					bookings: hc.bookings,
-					googleBusy: hc.googleBusy,
-				}),
-			),
-		});
+		const found = await findEventForPicker(ctx, slug, rescheduleToken);
+		if (!found) return [];
+		return await slotsForDay(ctx, found.event, dateMs, found);
 	},
 });
+
+// The event behind a picker. With a reschedule token, also the booking being moved.
+async function findEventForPicker(
+	ctx: QueryCtx,
+	slug: string,
+	rescheduleToken?: string,
+): Promise<{
+	event: Doc<"events">;
+	moving: Doc<"bookings"> | null;
+	mode: "new" | "reschedule";
+	restrictToHostUserId?: Id<"users">;
+} | null> {
+	const event = await ctx.db
+		.query("events")
+		.withIndex("by_slug", (q) => q.eq("slug", slug))
+		.first();
+	if (!event || !event.isActive) return null;
+	if (!rescheduleToken) return { event, moving: null, mode: "new" };
+	const moving = await ctx.db
+		.query("bookings")
+		.withIndex("by_rescheduleToken", (q) =>
+			q.eq("rescheduleToken", rescheduleToken),
+		)
+		.first();
+	if (!moving || moving.eventId !== event._id) return null;
+	return {
+		event,
+		moving,
+		mode: "reschedule",
+		restrictToHostUserId:
+			event.rescheduleWithSameHost !== false ? moving.hostId : undefined,
+	};
+}
 
 // Token-based queries — public (no auth), used by /book/manage/[token] pages.
 export const getByCancelToken = query({
@@ -496,13 +514,24 @@ async function preflightBooking(
 			matches.some(
 				(b) =>
 					(b.status === "confirmed" || b.status === "rescheduled") &&
+					b.endTime > Date.now() && // a past call must not block the next one
 					isActiveSeatHold(b),
 			)
 		) {
 			return {
 				ok: false,
-				reason: "Un rendez-vous existe déjà pour ce contact sur cet événement",
+				reason:
+					"Tu as déjà un rendez-vous à venir. Utilise le lien reçu par email pour le déplacer ou l'annuler.",
 			};
+		}
+	}
+
+	// The requested time must be one we actually offer, not any free minute.
+	if (!args.bypassWindowGuard) {
+		const day = dayMarkerInTz(args.startTime, event.timezone);
+		const slots = await slotsForDay(ctx, event, day);
+		if (!slots.some((s) => s.time === args.startTime)) {
+			return { ok: false, reason: SLOT_TAKEN };
 		}
 	}
 
@@ -518,55 +547,19 @@ function validateSlotGuards(
 	opts: { bypassWindowGuard?: boolean } = {},
 ): { ok: true } | { ok: false; reason: string } {
 	const nowMs = Date.now();
-	if (startTime <= nowMs) return { ok: false, reason: "Créneau dans le passé" };
-
-	const minimumNoticeMs = (event.minimumNoticeHours ?? 0) * 60 * MS_PER_MIN;
-	if (minimumNoticeMs > 0 && startTime < nowMs + minimumNoticeMs) {
-		return {
-			ok: false,
-			reason: "Créneau trop proche (délai minimum non respecté)",
-		};
+	if (startTime <= nowMs) return { ok: false, reason: "Ce créneau est passé" };
+	if (opts.bypassWindowGuard) return { ok: true };
+	if (startTime <= earliestStart(event, nowMs)) {
+		return { ok: false, reason: "Ce créneau est trop proche" };
 	}
-
-	const eventTz = event.timezone;
-
-	const effectiveRangeDays =
-		mode === "reschedule"
-			? (event.rescheduleRangeDays ?? event.rangeDays)
-			: event.rangeDays;
-
-	if (
-		!opts.bypassWindowGuard &&
-		event.rangeType === "rolling" &&
-		effectiveRangeDays
-	) {
-		const todayStart = startOfDayInTz(nowMs, eventTz);
-		const windowEnd = todayStart + effectiveRangeDays * MS_PER_DAY;
-		const slotDayStart = startOfDayInTz(startTime, eventTz);
-		if (slotDayStart > windowEnd) {
-			const { dow: slotDow } = zonedDowAndMinutes(startTime, eventTz);
-			const alwaysOpenDows = new Set(
-				normalizeAlwaysAvailableDays(event.alwaysAvailableDays),
-			);
-			const safetyLimit = todayStart + ALWAYS_AVAILABLE_MAX_DAYS * MS_PER_DAY;
-			if (!alwaysOpenDows.has(slotDow) || slotDayStart > safetyLimit) {
-				return { ok: false, reason: "Créneau hors de la période autorisée" };
-			}
-		}
+	const day = dayMarkerInTz(startTime, event.timezone);
+	if (!isDayOpen(event, day, nowMs, mode)) {
+		return { ok: false, reason: "Ce jour n'est pas ouvert à la réservation" };
 	}
-
-	if (event.businessDaysOnly) {
-		const { dow } = zonedDowAndMinutes(startTime, event.timezone);
-		if (dow === 0 || dow === 6) {
-			return {
-				ok: false,
-				reason: "Créneau sur un weekend (jours ouvrables uniquement)",
-			};
-		}
-	}
-
 	return { ok: true };
 }
+
+const SLOT_TAKEN = "Ce créneau n'est plus disponible. Choisis-en un autre.";
 
 // ============================================================
 // HOST RESOLUTION — priority + round-robin
@@ -669,6 +662,9 @@ async function resolveAvailableHost(
 				(excludeBookingId ? b._id !== excludeBookingId : true) &&
 				isActiveSeatHold(b),
 		);
+		const movingGoogleId = excludeBookingId
+			? existing.find((b) => b._id === excludeBookingId)?.googleEventId
+			: undefined;
 		const hasBookingConflict = nearby.some((b) => {
 			const bStart = b.startTime - bufferBefore;
 			const bEnd = b.endTime + bufferAfter;
@@ -698,8 +694,10 @@ async function resolveAvailableHost(
 					.lt("start", startTime + MS_PER_DAY),
 			)
 			.collect();
-		const relevantBusy = busyRows.filter((b) =>
-			conflictCalIds ? conflictCalIds.has(b.calendarId) : true,
+		const relevantBusy = busyRows.filter(
+			(b) =>
+				(conflictCalIds ? conflictCalIds.has(b.calendarId) : true) &&
+				(!movingGoogleId || b.googleEventId !== movingGoogleId),
 		);
 		if (
 			relevantBusy.some(
@@ -724,7 +722,7 @@ async function resolveAvailableHost(
 	}
 
 	if (candidates.length === 0) {
-		return { ok: false, reason: "Aucun hôte disponible sur ce créneau" };
+		return { ok: false, reason: SLOT_TAKEN };
 	}
 
 	// rescheduleWithSameHost — prefer original host if still eligible
@@ -870,6 +868,7 @@ async function insertBookingRow(
 		prospectName,
 		prospectEmail: args.email,
 		prospectPhone: args.phone,
+		formAnswers: args.formAnswers,
 		startTime: args.startTime,
 		endTime: args.endTime,
 		timezone: args.timezone,
@@ -929,6 +928,8 @@ async function commitBookingLead(
 
 	const now = Date.now();
 	await ctx.db.patch(args.bookingId, { leadId });
+	// Someone who has just booked is no longer "potentiel" in the CRM.
+	await _applyAutoPhase(ctx, leadId);
 
 	if (args.partialLeadId) {
 		await ctx.db.patch(args.partialLeadId, {
@@ -994,7 +995,15 @@ export const createBookingChecked = action({
 		// Phase 1 — Reserve (seat hold atomique, googleSyncStatus="pending")
 		const reservation = (await ctx.runMutation(
 			internal.bookings.reserveBookingInternal,
-			{ ...args, googleSyncStatus: "pending" },
+			{
+				...args,
+				firstName: args.firstName.trim().slice(0, 100),
+				lastName: args.lastName.trim().slice(0, 100),
+				phone: args.phone.trim().slice(0, 40),
+				email: args.email?.trim().toLowerCase().slice(0, 200),
+				formAnswers: args.formAnswers?.slice(0, 20_000),
+				googleSyncStatus: "pending",
+			},
 		)) as InsertBookingResult | { error: string };
 
 		if ("error" in reservation) {
@@ -1067,15 +1076,26 @@ export const createBookingChecked = action({
 		}
 
 		if (!googleInfo) {
-			// Rollback — le lead n'est jamais lié avant finalize
-			await ctx.runMutation(internal.bookings.rollbackBookingInternal, {
+			// Losing a call costs more than a missing Meet link: keep the booking.
+			// The host gets an email that says to send the link by hand.
+			console.error(
+				`[createBookingChecked] booked without Google: ${lastError?.slice(0, 200)}`,
+			);
+			await ctx.runMutation(internal.bookings.finalizeAsNaInternal, {
 				bookingId: reservation.bookingId,
-				reason: lastError ?? "google_event_create_failed",
+				googleFailed: true,
 			});
 			return {
-				ok: false as const,
-				error:
-					"La réservation a échoué — le lien Google Meet n'a pas pu être généré. Merci de réessayer dans un instant.",
+				ok: true as const,
+				bookingId: reservation.bookingId,
+				hostId: reservation.hostId,
+				hostName: reservation.hostName,
+				hostEmail: reservation.hostEmail,
+				startTime: reservation.startTime,
+				endTime: reservation.endTime,
+				cancelToken: reservation.cancelToken,
+				rescheduleToken: reservation.rescheduleToken,
+				googleMeetUrl: null as null,
 			};
 		}
 
@@ -1289,7 +1309,7 @@ export const finalizeBookingInternal = internalMutation({
 			lastName: booking.prospectLastName,
 			phone: booking.prospectPhone,
 			email: booking.prospectEmail,
-			formAnswers: undefined,
+			formAnswers: booking.formAnswers,
 			partialLeadId: booking.partialLeadId,
 		});
 	},
@@ -1363,8 +1383,10 @@ export const cancelByToken = mutation({
 			.query("bookings")
 			.withIndex("by_cancelToken", (q) => q.eq("cancelToken", token))
 			.first();
-		if (!booking) throw new Error("Lien invalide");
+		if (!booking) throw new ConvexError("Lien invalide");
 		if (booking.status === "cancelled") return { ok: true };
+		if (booking.startTime <= Date.now())
+			throw new ConvexError("Ce rendez-vous est déjà passé");
 
 		const now = Date.now();
 		await ctx.db.patch(booking._id, {
@@ -1425,19 +1447,32 @@ export const rescheduleByToken = mutation({
 			.query("bookings")
 			.withIndex("by_rescheduleToken", (q) => q.eq("rescheduleToken", token))
 			.first();
-		if (!booking) throw new Error("Lien invalide");
-		if (booking.status === "cancelled") throw new Error("Réservation annulée");
+		if (!booking) throw new ConvexError("Lien invalide");
+		if (booking.status === "cancelled")
+			throw new ConvexError("Ce rendez-vous est annulé");
+		if (booking.startTime <= Date.now())
+			throw new ConvexError("Ce rendez-vous est déjà passé");
 
 		const event = await ctx.db.get(booking.eventId);
-		if (!event || !event.isActive) throw new Error("Événement indisponible");
+		if (!event || !event.isActive)
+			throw new ConvexError("Événement indisponible");
 		if (!event.allowReschedule)
-			throw new Error("Reschedule désactivé sur cet événement");
+			throw new ConvexError("Ce rendez-vous ne peut pas être déplacé");
 
 		const newEnd = newStartTime + event.durationMinutes * MS_PER_MIN;
 		const previousStartTime = booking.startTime;
 
 		const guards = validateSlotGuards(event, newStartTime, "reschedule");
-		if (!guards.ok) throw new Error(guards.reason);
+		if (!guards.ok) throw new ConvexError(guards.reason);
+		const slots = await slotsForDay(
+			ctx,
+			event,
+			dayMarkerInTz(newStartTime, event.timezone),
+			{ mode: "reschedule", moving: booking },
+		);
+		if (!slots.some((s) => s.time === newStartTime)) {
+			throw new ConvexError(SLOT_TAKEN);
+		}
 
 		const preferredHostId =
 			event.rescheduleWithSameHost !== false ? booking.hostId : undefined;
@@ -1449,7 +1484,7 @@ export const rescheduleByToken = mutation({
 			excludeBookingId: booking._id,
 			preferredHostId,
 		});
-		if (!resolved.ok) throw new Error(resolved.reason);
+		if (!resolved.ok) throw new ConvexError(resolved.reason);
 
 		const hostChanged = resolved.hostId !== booking.hostId;
 		const now = Date.now();
@@ -1462,6 +1497,7 @@ export const rescheduleByToken = mutation({
 			hostId: resolved.hostId,
 			rescheduledFromBookingId: booking._id,
 			rescheduledAt: now,
+			reminderSentAt: undefined, // the new time needs its own reminder
 			// TODO Phase 9: reset googleSyncStatus to "pending" and schedule
 			// Google event update/recreate based on hostChanged.
 			// googleSyncStatus: hostChanged ? "pending" : booking.googleSyncStatus,
@@ -1883,6 +1919,32 @@ export const listLossReasons = query({
 	},
 });
 
+// The signed-in person's next calls, soonest first (dashboard).
+export const listUpcoming = query({
+	args: { now: v.number() },
+	handler: async (ctx, { now }) => {
+		const user = await getAuthenticatedUser(ctx);
+		const rows = await ctx.db
+			.query("bookings")
+			.withIndex("by_hostId_startTime", (q) =>
+				q.eq("hostId", user._id).gte("startTime", now - 60 * 60 * 1000),
+			)
+			.order("asc")
+			.take(50);
+		return rows
+			.filter((b) => b.status === "confirmed" || b.status === "rescheduled")
+			.slice(0, 8)
+			.map((b) => ({
+				_id: b._id,
+				leadId: b.leadId,
+				name: b.prospectName,
+				startTime: b.startTime,
+				endTime: b.endTime,
+				meetUrl: b.googleMeetUrl,
+			}));
+	},
+});
+
 // List bookings by lead (public — used by lead detail Appels tab)
 export const listByLead = query({
 	args: { leadId: v.id("leads") },
@@ -1950,24 +2012,20 @@ export const getHostGoogleStatusInternal = internalQuery({
 			return { hasActiveGoogle: false };
 		}
 
-		const now = Date.now();
-		const channels = await ctx.db
-			.query("googleCalendarChannels")
-			.withIndex("by_userId", (q) => q.eq("userId", hostId))
-			.collect();
-
-		const writerChannel = channels.find(
-			(c) => c.calendarId === settings.writerCalendarId && c.expirationMs > now,
-		);
-
-		return { hasActiveGoogle: Boolean(writerChannel) };
+		// The watch channel only feeds busy times. An expired one must not stop us
+		// from writing the call in the calendar and creating its Meet link.
+		const account = await ctx.db.get(settings.writerAccountId);
+		return { hasActiveGoogle: Boolean(account) };
 	},
 });
 
 // Finalise un booking "pending" en "na" (no Google) + commit lead.
 export const finalizeAsNaInternal = internalMutation({
-	args: { bookingId: v.id("bookings") },
-	handler: async (ctx, { bookingId }) => {
+	args: {
+		bookingId: v.id("bookings"),
+		googleFailed: v.optional(v.boolean()),
+	},
+	handler: async (ctx, { bookingId, googleFailed }) => {
 		const booking = await ctx.db.get(bookingId);
 		if (!booking) throw new Error("Booking introuvable");
 		if (booking.googleSyncStatus !== "pending") return; // idempotent
@@ -1976,7 +2034,7 @@ export const finalizeAsNaInternal = internalMutation({
 		if (!event) throw new Error("Event introuvable");
 
 		await ctx.db.patch(bookingId, {
-			googleSyncStatus: "na",
+			googleSyncStatus: googleFailed ? "failed" : "na",
 			googleSyncedAt: Date.now(),
 		});
 
@@ -1989,8 +2047,14 @@ export const finalizeAsNaInternal = internalMutation({
 			lastName: booking.prospectLastName,
 			phone: booking.prospectPhone,
 			email: booking.prospectEmail,
-			formAnswers: undefined,
+			formAnswers: booking.formAnswers,
 			partialLeadId: booking.partialLeadId,
 		});
+
+		await ctx.scheduler.runAfter(
+			0,
+			internal.notifyDispatch.dispatchBookingCreated,
+			{ bookingId },
+		);
 	},
 });

@@ -56,7 +56,7 @@ const TEMPLATES = [
 		id: "email_reminder",
 		label: "Rappel H-2",
 		description:
-			"Envoyé au prospect ~2h avant le rendez-vous. Idempotent — un seul envoi garanti via reminderSentAt.",
+			"Envoyé au prospect ~2h avant le rendez-vous. Un seul envoi par rendez-vous.",
 		icon: Clock,
 		variables: [
 			"prospectFirstName",
@@ -150,7 +150,7 @@ export default function NotificationsSettingsPage() {
 		<div className="animate-fade-in">
 			<PageHeader
 				title="Notifications email"
-				description="5 templates transactionnels actifs — personnalisation des templates disponible en V1.5."
+				description="5 templates transactionnels actifs, personnalisation des templates disponible en V1.5."
 			/>
 
 			{/* Templates grid */}
@@ -210,7 +210,7 @@ export default function NotificationsSettingsPage() {
 
 							{/* V1.5 note */}
 							<p className="text-[10px] text-[var(--ink-subtle)] mt-auto pt-2 border-t border-[var(--border)]">
-								Personnalisation du template — TODO V1.5
+								Personnalisation du template : plus tard
 							</p>
 						</motion.div>
 					);
@@ -285,7 +285,7 @@ export default function NotificationsSettingsPage() {
 											})}
 										</td>
 										<td className="px-4 py-3 text-xs text-red-400 max-w-[180px] truncate">
-											{log.error ?? "—"}
+											{log.error ?? "aucune"}
 										</td>
 									</motion.tr>
 								))}

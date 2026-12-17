@@ -15,12 +15,12 @@ export function LeadsKpiStrip() {
 	const kpis = [
 		{
 			label: "Total contacts",
-			value: counts === undefined ? "—" : String(counts.total ?? 0),
+			value: counts === undefined ? "..." : String(counts.total ?? 0),
 			icon: Users,
 		},
 		{
 			label: "Nouveaux 7 jours",
-			value: counts === undefined ? "—" : String(counts.new7d ?? 0),
+			value: counts === undefined ? "..." : String(counts.new7d ?? 0),
 			icon: Clock,
 			delta:
 				counts !== undefined && counts.total > 0
@@ -32,13 +32,13 @@ export function LeadsKpiStrip() {
 			label: "En négociation",
 			value:
 				counts === undefined
-					? "—"
+					? "..."
 					: String((counts.tenu ?? 0) + (counts.follow_up ?? 0)),
 			icon: TrendingUp,
 		},
 		{
 			label: "Gagnés ce mois",
-			value: counts === undefined ? "—" : String(counts.gagneThisMonth ?? 0),
+			value: counts === undefined ? "..." : String(counts.gagneThisMonth ?? 0),
 			icon: CheckCircle2,
 		},
 	] as const;

@@ -13,6 +13,7 @@ import {
 import { use, useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { errorMessage } from "@/lib/error-message";
 import { cn } from "@/lib/utils";
 import { api } from "../../../../../../convex/_generated/api";
 
@@ -36,7 +37,7 @@ const MONTH_NAMES = [
 	"Novembre",
 	"Décembre",
 ];
-const DOW_LABELS = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
+const DOW_LABELS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 
 function getLocalTz() {
 	return Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -86,8 +87,7 @@ export default function ReschedulePage({ params }: PageProps) {
 					slug,
 					month: viewMonth,
 					year: viewYear,
-					mode: "reschedule",
-					restrictToHostUserId: booking?.hostId,
+					rescheduleToken: token,
 				}
 			: "skip",
 	);
@@ -101,8 +101,7 @@ export default function ReschedulePage({ params }: PageProps) {
 			? {
 					slug,
 					dateMs: selectedDayMs,
-					mode: "reschedule",
-					restrictToHostUserId: booking?.hostId,
+					rescheduleToken: token,
 				}
 			: "skip",
 	);
@@ -118,7 +117,7 @@ export default function ReschedulePage({ params }: PageProps) {
 			});
 			setDone(true);
 		} catch (err) {
-			toast.error(err instanceof Error ? err.message : "Erreur inattendue");
+			toast.error(errorMessage(err));
 			setSelectedSlot(null);
 		} finally {
 			setIsConfirming(false);
@@ -169,10 +168,10 @@ export default function ReschedulePage({ params }: PageProps) {
 					className="text-xl font-bold text-[var(--ink)]"
 					style={{ fontFamily: "var(--font-display)" }}
 				>
-					Rendez-vous reprogrammé.
+					Rendez-vous déplacé
 				</p>
 				<p className="text-sm text-[var(--ink-muted)]">
-					Votre nouveau créneau a bien été enregistré.
+					Ton nouveau créneau est enregistré.
 				</p>
 			</motion.div>
 		);
@@ -180,7 +179,7 @@ export default function ReschedulePage({ params }: PageProps) {
 
 	// Calendar grid
 	const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
-	const firstDow = new Date(viewYear, viewMonth, 1).getDay();
+	const firstDow = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7; // weeks start on Monday
 	const availableSet = new Set(availableDays ?? []);
 	const isCurrentMonth =
 		viewYear === now.getFullYear() && viewMonth === now.getMonth();
@@ -215,10 +214,10 @@ export default function ReschedulePage({ params }: PageProps) {
 					className="text-lg font-bold text-[var(--ink)]"
 					style={{ fontFamily: "var(--font-display)" }}
 				>
-					Reprogrammer votre rendez-vous
+					Déplacer ton rendez-vous
 				</h1>
 				<p className="text-xs text-[var(--ink-muted)] mt-1">
-					Choisissez un nouveau créneau.
+					Choisis un nouveau créneau.
 				</p>
 			</div>
 
@@ -285,9 +284,9 @@ export default function ReschedulePage({ params }: PageProps) {
 									isAvail &&
 										!isSelected &&
 										!isPast &&
-										"hover:bg-[var(--brand-soft)] hover:text-[var(--brand)] text-[var(--ink)]",
+										"bg-[var(--brand-soft)] text-[var(--brand)] font-semibold hover:bg-[var(--brand)] hover:text-white",
 									(!isAvail || isPast) &&
-										"text-[var(--ink-ghost)] opacity-40 cursor-not-allowed",
+										"text-[var(--ink-ghost)]/60 cursor-not-allowed",
 								)}
 							>
 								{day}

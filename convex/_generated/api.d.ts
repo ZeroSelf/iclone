@@ -9,6 +9,7 @@
  */
 
 import type * as analytics from "../analytics.js";
+import type * as architectes from "../architectes.js";
 import type * as auth from "../auth.js";
 import type * as bookings from "../bookings.js";
 import type * as catalogues from "../catalogues.js";
@@ -47,6 +48,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   analytics: typeof analytics;
+  architectes: typeof architectes;
   auth: typeof auth;
   bookings: typeof bookings;
   catalogues: typeof catalogues;

@@ -69,8 +69,7 @@ function MiniCalendarPreview() {
 	const year = now.getFullYear();
 	const month = now.getMonth();
 	const daysInMonth = new Date(year, month + 1, 0).getDate();
-	const firstDow = new Date(year, month, 1).getDay();
-	const today = now.getDate();
+	const firstDow = (new Date(year, month, 1).getDay() + 6) % 7; // weeks start on Monday
 
 	const monthNames = [
 		"Janvier",
@@ -87,9 +86,6 @@ function MiniCalendarPreview() {
 		"Décembre",
 	];
 
-	// Fake available days — just for visual preview
-	const fakeAvailable = new Set([3, 5, 8, 10, 12, 15, 17, 19, 22, 24, 26]);
-
 	return (
 		<div className="select-none pointer-events-none" aria-hidden="true">
 			<div className="flex items-center justify-between mb-4">
@@ -100,7 +96,7 @@ function MiniCalendarPreview() {
 
 			{/* Day headers */}
 			<div className="grid grid-cols-7 gap-1 mb-2">
-				{["DIM", "LUN", "MAR", "MER", "JEU", "VEN", "SAM"].map((d, i) => (
+				{["LUN", "MAR", "MER", "JEU", "VEN", "SAM", "DIM"].map((d, i) => (
 					<div
 						key={i}
 						className="text-center text-[10px] text-[var(--ink-ghost)] font-semibold py-1 tracking-wider"
@@ -117,15 +113,11 @@ function MiniCalendarPreview() {
 				))}
 				{Array.from({ length: daysInMonth }).map((_, i) => {
 					const day = i + 1;
-					const isAvail = fakeAvailable.has(day);
 					return (
 						<div
 							key={day}
 							className={cn(
-								"aspect-square w-full max-w-[44px] mx-auto flex items-center justify-center rounded-[var(--radius-md)] text-sm",
-								isAvail
-									? "bg-[var(--brand-soft)] text-[var(--brand)] font-medium"
-									: "text-[var(--ink-ghost)]",
+								"aspect-square w-full max-w-[44px] mx-auto flex items-center justify-center text-sm text-[var(--ink-ghost)]",
 							)}
 						>
 							{day}
@@ -160,7 +152,7 @@ function QuestionField({
 			<textarea
 				value={value as string}
 				onChange={(e) => onChange(e.target.value)}
-				placeholder="Votre réponse..."
+				placeholder="Ta réponse"
 				rows={3}
 				className={cn(
 					"w-full px-3 py-2 text-sm rounded-[var(--radius-md)] border resize-none",
@@ -267,7 +259,7 @@ function QuestionField({
 			type={question.type === "number" ? "number" : "text"}
 			value={value as string}
 			onChange={(e) => onChange(e.target.value)}
-			placeholder="Votre réponse..."
+			placeholder="Ta réponse"
 			className={cn(
 				"w-full h-10 px-3 text-sm rounded-[var(--radius-md)] border",
 				"bg-[var(--surface)] text-[var(--ink)] placeholder:text-[var(--ink-ghost)]",
@@ -524,7 +516,7 @@ export function FormStep({
 									id="email"
 									type="email"
 									autoComplete="email"
-									placeholder="vous@exemple.com"
+									placeholder="toi@exemple.com"
 									value={data.email}
 									onChange={(e) => updateField("email", e.target.value)}
 									className={inputClass("email")}
@@ -539,9 +531,8 @@ export function FormStep({
 
 							{/* Legal */}
 							<p className="text-[11px] text-[var(--ink-ghost)] leading-relaxed">
-								En saisissant vos informations, vous acceptez que vos données
-								soient enregistrées conformément à notre politique de
-								confidentialité.
+								En continuant, tu acceptes que ces informations soient
+								enregistrées pour préparer ton appel.
 							</p>
 
 							<Button
@@ -569,12 +560,12 @@ export function FormStep({
 							className="space-y-5"
 						>
 							<p className="text-sm text-[var(--ink-muted)] mb-2">
-								Quelques questions pour mieux vous préparer.
+								Quelques questions pour préparer l'appel.
 							</p>
 
 							{secondaryQuestions.map((q) => (
 								<div key={q._id}>
-									<label className={labelClass}>
+									<label className="block text-sm font-semibold text-[var(--ink)] mb-2">
 										{q.label}
 										{q.required && " *"}
 									</label>

@@ -34,13 +34,13 @@ export async function generateMetadata({
 
 	if (!event) {
 		return {
-			title: "Réservation — iClone",
-			description: "Prenez rendez-vous en ligne.",
+			title: "Réserver un appel",
+			description: "Choisis ton créneau en ligne.",
 		};
 	}
 
-	const title = `${event.name} — Réservation`;
-	const description = `Réservez votre créneau pour : ${event.name}. Durée : ${event.durationMinutes} minutes.`;
+	const title = event.name;
+	const description = `${event.name}, ${event.durationMinutes} minutes. Choisis ton créneau.`;
 
 	return {
 		title,
